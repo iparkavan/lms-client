@@ -100,13 +100,15 @@ const Navbar = () => {
             )}
 
             <div>
-              <Link
-                href={`/teaching`}
-                // href={`${SIGNUP_ROUTE}&mode=${UserRole.INSTRUCTOR}`}
-                className="hover:underline"
-              >
-                Teach on Learnify
-              </Link>
+              {!user && (
+                <Link
+                  href={`/teaching`}
+                  // href={`${SIGNUP_ROUTE}&mode=${UserRole.INSTRUCTOR}`}
+                  className="hover:underline"
+                >
+                  Teach on Learnify
+                </Link>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <div className="">

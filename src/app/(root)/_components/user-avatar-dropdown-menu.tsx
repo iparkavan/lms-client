@@ -127,10 +127,10 @@ export function UserAvatarDropdownMenu({
         </DropdownMenuGroup> */}
 
         {/* <DropdownMenuItem disabled>API</DropdownMenuItem> */}
-        <DropdownMenuSeparator />
+        {/* <DropdownMenuSeparator />
         <DropdownMenuItem className="" onClick={logoutHandler}>
           <p className="">Log out</p>
-        </DropdownMenuItem>
+        </DropdownMenuItem> */}
       </DropdownMenuContent>
     </DropdownMenu>
   );
