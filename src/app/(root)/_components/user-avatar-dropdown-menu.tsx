@@ -18,6 +18,7 @@ import { ACCESS_TOKEN } from "@/utils/contants";
 import { getInitialConverter } from "@/utils/initial-converter";
 import { LOGIN_ROUTE } from "@/utils/routes";
 import Cookies from "js-cookie";
+import { Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 type UserAvatarDropdownMenuType = {
@@ -59,21 +60,52 @@ export function UserAvatarDropdownMenu({
       <DropdownMenuContent className="w-60" align="end" sideOffset={20}>
         <DropdownMenuLabel>My Account</DropdownMenuLabel>
         <DropdownMenuGroup>
-          <DropdownMenuItem className="group">
+          <DropdownMenuItem className="">
             <div className="flex items-center gap-4 ">
               <Avatar className="h-12 w-12">
                 {/* <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" /> */}
                 <AvatarFallback>{initial}</AvatarFallback>
               </Avatar>
               <div>
-                <h2 className="text-xs font-semibold group-hover:text-white">
-                  {user?.name}
-                </h2>
-                <p className="text-xs group-hover:text-white">{user?.email}</p>
+                <h2 className="text-xs font-semibold ">{user?.name}</h2>
+                <p className="text-xs">{user?.email}</p>
               </div>
             </div>
             {/* <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut> */}
           </DropdownMenuItem>
+
+          <DropdownMenuItem>My learning</DropdownMenuItem>
+          <DropdownMenuItem>My cart</DropdownMenuItem>
+          <DropdownMenuItem>Wishlist</DropdownMenuItem>
+          <DropdownMenuItem
+          // onSelect={openInstructorDashboard}
+          >
+            Instructor dashboard
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Notifications</DropdownMenuItem>
+          <DropdownMenuItem>
+            Messages <span>1</span>
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Account settings</DropdownMenuItem>
+          <DropdownMenuItem>Payment methods</DropdownMenuItem>
+          <DropdownMenuItem>Subscriptions</DropdownMenuItem>
+          <DropdownMenuItem>Learnify credits</DropdownMenuItem>
+          <DropdownMenuItem>Purchase history</DropdownMenuItem>
+          <DropdownMenuItem>
+            Language <span>English</span> <Globe aria-hidden="true" />
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Public profile</DropdownMenuItem>
+          <DropdownMenuItem>Edit profile</DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Help and Support</DropdownMenuItem>
+          <DropdownMenuItem onSelect={logoutHandler}>Log out</DropdownMenuItem>
         </DropdownMenuGroup>
         {/* <DropdownMenuGroup>
           <DropdownMenuItem>Team</DropdownMenuItem>
@@ -96,8 +128,8 @@ export function UserAvatarDropdownMenu({
 
         {/* <DropdownMenuItem disabled>API</DropdownMenuItem> */}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="group" onClick={logoutHandler}>
-          <p className="group-hover:text-white">Log out</p>
+        <DropdownMenuItem className="" onClick={logoutHandler}>
+          <p className="">Log out</p>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

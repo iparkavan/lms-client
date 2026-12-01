@@ -18,12 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Code,
-  Palette,
-  Database,
-  Brain,
-  Megaphone,
-  TrendingUp,
   Star,
   Clock,
   Users,
@@ -33,174 +27,10 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Course } from "@/types/course-types";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useUserInfoStore } from "@/store/userInfo-store";
 import { getInitialConverter } from "@/utils/initial-converter";
 
-const courses = [
-  {
-    id: 1,
-    icon: Code,
-    title: "Complete Web Development Bootcamp 2024",
-    instructor: "Dr. Angela Yu",
-    rating: 4.7,
-    reviews: 325420,
-    students: 850000,
-    price: "$89.99",
-    originalPrice: "$149.99",
-    image:
-      "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800&h=450&fit=crop",
-    duration: "52 hours",
-    lectures: 380,
-    level: "All Levels",
-    category: "Web Development",
-    color: "from-blue-500 to-cyan-500",
-    bestseller: true,
-  },
-  {
-    id: 2,
-    icon: Brain,
-    title: "Machine Learning A-Z: AI, Python & R",
-    instructor: "Kirill Eremenko",
-    rating: 4.5,
-    reviews: 168540,
-    students: 520000,
-    price: "$94.99",
-    originalPrice: "$159.99",
-    image:
-      "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=450&fit=crop",
-    duration: "44 hours",
-    lectures: 320,
-    level: "Intermediate",
-    category: "AI & Machine Learning",
-    color: "from-orange-500 to-red-500",
-    bestseller: true,
-  },
-  {
-    id: 3,
-    icon: Palette,
-    title: "UI/UX Design Specialization",
-    instructor: "Daniel Schifano",
-    rating: 4.8,
-    reviews: 94230,
-    students: 380000,
-    price: "$79.99",
-    originalPrice: "$139.99",
-    image:
-      "https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?w=800&h=450&fit=crop",
-    duration: "28 hours",
-    lectures: 215,
-    level: "Beginner",
-    category: "Design",
-    color: "from-purple-500 to-pink-500",
-    bestseller: false,
-  },
-  {
-    id: 4,
-    icon: Database,
-    title: "The Complete SQL Bootcamp 2024",
-    instructor: "Jose Portilla",
-    rating: 4.6,
-    reviews: 128450,
-    students: 450000,
-    price: "$84.99",
-    originalPrice: "$144.99",
-    image:
-      "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=800&h=450&fit=crop",
-    duration: "36 hours",
-    lectures: 280,
-    level: "All Levels",
-    category: "Data Science",
-    color: "from-green-500 to-emerald-500",
-    bestseller: true,
-  },
-  {
-    id: 5,
-    icon: Megaphone,
-    title: "Digital Marketing Masterclass",
-    instructor: "Phil Ebiner",
-    rating: 4.5,
-    reviews: 85620,
-    students: 320000,
-    price: "$74.99",
-    originalPrice: "$134.99",
-    image:
-      "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=450&fit=crop",
-    duration: "24 hours",
-    lectures: 190,
-    level: "Beginner",
-    category: "Digital Marketing",
-    color: "from-yellow-500 to-orange-500",
-    bestseller: false,
-  },
-  {
-    id: 6,
-    icon: TrendingUp,
-    title: "Business Strategy & Entrepreneurship",
-    instructor: "Chris Haroun",
-    rating: 4.7,
-    reviews: 72340,
-    students: 280000,
-    price: "$69.99",
-    originalPrice: "$129.99",
-    image:
-      "https://images.unsplash.com/photo-1552664730-d307ca884978?w=800&h=450&fit=crop",
-    duration: "32 hours",
-    lectures: 245,
-    level: "Intermediate",
-    category: "Business",
-    color: "from-indigo-500 to-blue-500",
-    bestseller: false,
-  },
-  {
-    id: 7,
-    icon: Code,
-    title: "React - The Complete Guide 2024",
-    instructor: "Maximilian Schwarzmüller",
-    rating: 4.8,
-    reviews: 215680,
-    students: 680000,
-    price: "$89.99",
-    originalPrice: "$149.99",
-    image:
-      "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=800&h=450&fit=crop",
-    duration: "48 hours",
-    lectures: 410,
-    level: "All Levels",
-    category: "Web Development",
-    color: "from-blue-500 to-cyan-500",
-    bestseller: true,
-  },
-  {
-    id: 8,
-    icon: Brain,
-    title: "Deep Learning Specialization",
-    instructor: "Andrew Ng",
-    rating: 4.9,
-    reviews: 186540,
-    students: 590000,
-    price: "$99.99",
-    originalPrice: "$169.99",
-    image:
-      "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=800&h=450&fit=crop",
-    duration: "56 hours",
-    lectures: 385,
-    level: "Advanced",
-    category: "AI & Machine Learning",
-    color: "from-orange-500 to-red-500",
-    bestseller: true,
-  },
-];
-
-const categories = [
-  "All Categories",
-  "Web Development",
-  "Design",
-  "Data Science",
-  "AI & Machine Learning",
-  "Digital Marketing",
-  "Business",
-];
 const levels = ["All Levels", "Beginner", "Intermediate", "Advanced"];
 const sortOptions = [
   "Most Popular",
@@ -225,6 +55,18 @@ const CourseList = ({
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [selectedLevel, setSelectedLevel] = useState("All Levels");
   const [sortBy, setSortBy] = useState("Most Popular");
+  const categoryOptions = ["All Categories", ...new Set(courses.map((course) => course.category?.name).filter((name): name is string => Boolean(name)))];
+  const visibleCourses = courses
+    .filter((course) => selectedCategory === "All Categories" || course.category?.name === selectedCategory)
+    .filter((course) => selectedLevel === "All Levels" || course.level === selectedLevel.toUpperCase())
+    .filter((course) => `${course.title} ${course.instructor?.user?.name ?? ""}`.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    .sort((a, b) => {
+      if (sortBy === "Price: Low to High") return a.price - b.price;
+      if (sortBy === "Price: High to Low") return b.price - a.price;
+      if (sortBy === "Newest") return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      if (sortBy === "Highest Rated") return b.instructor.rating - a.instructor.rating;
+      return b._count.enrollments - a._count.enrollments;
+    });
 
   return (
     <section id={"courses"} className="min-h-screen bg-background">
@@ -298,7 +140,7 @@ const CourseList = ({
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((category) => (
+                  {categoryOptions.map((category) => (
                     <SelectItem key={category} value={category}>
                       {category}
                     </SelectItem>
@@ -346,9 +188,9 @@ const CourseList = ({
               <small>{error}</small>
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {courses && courses.length > 0 ? (
-              courses.map((course, index) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+            {visibleCourses.length > 0 ? (
+              visibleCourses.map((course, index) => (
                 <motion.div
                   key={course.id}
                   initial={{ opacity: 0, scale: 0.9 }}
@@ -358,12 +200,12 @@ const CourseList = ({
                   whileHover={{ y: -8 }}
                 >
                   <Link href={`/courses/${course.slug}`}>
-                    <Card className="h-full overflow-hidden group py--6 pb-6 cursor-pointer border-border hover:border-primary/50 transition-all duration-300 hover:shadow-medium">
+                      <Card className="h-full overflow-hidden group pb-6 cursor-pointer border-border hover:border-primary/50 transition-all duration-300 hover:shadow-medium">
                       <div className="relative overflow-hidden">
                         {course.thumbnail && (
                           <Image
-                            width={100}
-                            height={100}
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
                             src={course.thumbnail}
                             alt={course.title}
                             className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-110"
@@ -371,7 +213,7 @@ const CourseList = ({
                         )}
                         {course && (
                           <Badge className="absolute top-3 left-3 bg-accent text-accent-foreground border-0">
-                            Bestseller
+                            Popular
                           </Badge>
                         )}
                       </div>
@@ -388,13 +230,13 @@ const CourseList = ({
                       <CardContent className="space-y-3">
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1">
-                            <span className="font-bold text-sm">4.5</span>
+                            <span className="font-bold text-sm">{course.instructor.rating.toFixed(1)}</span>
                             <div className="flex">
                               {[...Array(5)].map((_, i) => (
                                 <Star
                                   key={i}
                                   className={`h-3 w-3 ${
-                                    i < Math.floor(course._count.reviews)
+                                    i < Math.round(course.instructor.rating)
                                       ? "fill-accent text-accent"
                                       : "text-muted-foreground"
                                   }`}
@@ -425,14 +267,14 @@ const CourseList = ({
                         <div className="flex items-center justify-between pt-2">
                           <div className="flex items-baseline gap-2">
                             <span className="text-xl font-bold">
-                              {course.price}
+                              {course.price.toLocaleString(undefined, { style: "currency", currency: "INR" })}
                             </span>
                             <span className="text-sm text-muted-foreground line-through">
-                              {course.originalPrice}
+                              {course.originalPrice.toLocaleString(undefined, { style: "currency", currency: "INR" })}
                             </span>
                           </div>
                           <Badge variant="secondary" className="text-xs">
-                            {course.level}
+                            {course.level.toLowerCase()}
                           </Badge>
                         </div>
                       </CardContent>
@@ -441,7 +283,9 @@ const CourseList = ({
                 </motion.div>
               ))
             ) : (
-              <div>No Course to diplay</div>
+              <p className="col-span-full py-12 text-center text-muted-foreground">
+                {error ? "Courses are temporarily unavailable. Please try again later." : "No courses match your filters."}
+              </p>
             )}
           </div>
         </div>

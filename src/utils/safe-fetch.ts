@@ -5,86 +5,37 @@ export async function safeFetch<T>(
   options: RequestInit = {},
   fallback: T,
 ): Promise<{ data: T; error: string | null }> {
-  console.log("Final URL:", url);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    // ✅ Detect server environment
     let cookieHeader = "";
-
     try {
-      const cookieStore = cookies();
-      cookieHeader = (await cookieStore)
-        .getAll()
-        .map((c) => `${c.name}=${c.value}`)
-        .join("; ");
+      const cookieStore = await cookies();
+      cookieHeader = cookieStore.getAll().map(({ name, value }) => `${name}=${value}`).join("; ");
     } catch {
-      // ❌ cookies() fails on client → ignore
-      console.log("❌ cookies() fails on client → ignore");
+      // Client-side requests use browser-managed credentials.
     }
 
-    const res = await fetch(url, {
+    const headers = new Headers(options.headers);
+    if (cookieHeader && !headers.has("Cookie")) headers.set("Cookie", cookieHeader);
+
+    const response = await fetch(url, {
       ...options,
-      signal: controller.signal,
-      headers: {
-        ...options.headers,
-        ...(cookieHeader && { Cookie: cookieHeader }), // ✅ inject cookies
-      },
+      headers,
+      signal: options.signal ?? controller.signal,
     });
 
+    if (!response.ok) return { data: fallback, error: `Request failed (${response.status})` };
+    if (response.status === 204) return { data: fallback, error: null };
+
+    return { data: (await response.json()) as T, error: null };
+  } catch (error: unknown) {
+    const message = error instanceof Error
+      ? error.name === "AbortError" ? "Request timed out" : error.message
+      : "Unknown request error";
+    return { data: fallback, error: message };
+  } finally {
     clearTimeout(timeout);
-
-    if (!res.ok) {
-      const message = `API Error: ${res.status} ${res.statusText}`;
-      console.log(message);
-      return { data: fallback, error: message };
-    }
-
-    const json = await res.json();
-    return { data: json as T, error: null };
-  } catch (err: any) {
-    console.log("Fetch failed:", err.message || err);
-
-    return {
-      data: fallback,
-      error: err.message || "Unknown error",
-    };
   }
 }
-
-// export async function safeFetch<T>(
-//   url: string,
-//   options: RequestInit = {},
-//   fallback: T,
-// ): Promise<{ data: T; error: string | null }> {
-//   console.log("Final URL:", url);
-//   try {
-//     const controller = new AbortController();
-//     const timeout = setTimeout(() => controller.abort(), 8000); // 8s timeout
-
-//     const res = await fetch(url, {
-//       ...options,
-//       signal: controller.signal,
-//     });
-
-//     clearTimeout(timeout);
-
-//     if (!res.ok) {
-//       const message = `API Error: ${res.status} ${res.statusText}`;
-//       console.log(message);
-//       return { data: fallback, error: message };
-//     }
-
-//     const json = await res.json();
-//     return { data: json as T, error: null };
-//   } catch (err: any) {
-//     console.log("Fetch failed:", err.message || err);
-
-//     return {
-//       data: fallback,
-//       error: err.message || "Unknown error",
-//     };
-//   }
-// }

@@ -101,7 +101,8 @@ const Navbar = () => {
 
             <div>
               <Link
-                href={`${SIGNUP_ROUTE}&mode=${UserRole.INSTRUCTOR}`}
+                href={`/teaching`}
+                // href={`${SIGNUP_ROUTE}&mode=${UserRole.INSTRUCTOR}`}
                 className="hover:underline"
               >
                 Teach on Learnify
@@ -116,7 +117,6 @@ const Navbar = () => {
                   <Button
                     variant="outline"
                     onClick={() => router.push(LOGIN_ROUTE)}
-                    className="hover:text-white transition-all duration-200"
                   >
                     Log In
                   </Button>

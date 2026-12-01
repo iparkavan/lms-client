@@ -9,6 +9,7 @@ import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 import { safeFetch } from "@/utils/safe-fetch";
 import { UserInfoProfileType } from "@/types/auth-types";
+import Navbar from "@/lms-pages/landing-page/NavBar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -39,15 +40,14 @@ export default async function RootLayout({
   const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
-  const cookieStore = cookies();
-
-  const token = (await cookieStore).get("access_token")?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get("access_token")?.value;
 
   let user: UserInfoProfileType | null = null;
 
   if (token) {
     try {
-      const { data } = await safeFetch<{ user: UserInfoProfileType }>(
+      const { data, error } = await safeFetch<{ user?: UserInfoProfileType }>(
         `${API_URL}/user/me`,
         {
           headers: {
@@ -55,15 +55,12 @@ export default async function RootLayout({
           },
           cache: "no-store",
         },
-        [] as any,
+        {} as { user?: UserInfoProfileType },
       );
-
-      // if (res.ok) {
-      // const data = await res.json();
       user = data?.user || null;
-      // }
+      if (error) console.error("Unable to load the current user:", error);
     } catch (err) {
-      console.log("User fetch failed");
+      console.error("Unable to load the current user:", err);
     }
   }
 
@@ -80,7 +77,7 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <QueryProvider>
             <UserProvider initialUser={user}>
-              {/* <Navbar /> */}
+              <Navbar />
               {children}
               <Toaster />
             </UserProvider>

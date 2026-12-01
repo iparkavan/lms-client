@@ -23,10 +23,7 @@ const page = async ({ params }: CoursePageProps) => {
 
   return (
     <div>
-      <Navbar />
-      {/* <ProtectedProfileSetupRoute> */}
       <CourseDetails course={course} />
-      {/* </ProtectedProfileSetupRoute> */}
       <Footer />
     </div>
   );

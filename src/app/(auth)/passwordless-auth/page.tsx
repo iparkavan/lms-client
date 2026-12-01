@@ -14,7 +14,6 @@ const page = () => {
           MaxSkill.ai.
         </a> */}
         <Suspense fallback={<div></div>}>
-          <Navbar />
           <PasswordLessAuthForm />
         </Suspense>
       </div>

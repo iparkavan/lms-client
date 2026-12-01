@@ -60,7 +60,7 @@ const Hero = () => {
             className="text-5xl md:text-7xl font-bold mb-6 leading-tight"
           >
             Transform Your Learning{" "}
-            <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-primary to-accent bg-clip-text text-transparent">
               Experience
             </span>
           </motion.h1>

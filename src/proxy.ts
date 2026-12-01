@@ -5,16 +5,24 @@ import {
   hasAccess,
   LOGIN_ROUTE,
   PROTECTED_ROUTES,
-  RootRoute,
 } from "./utils/routes";
 import { ACCESS_TOKEN, UserRole } from "./utils/contants";
 import { jwtVerify } from "jose";
 import { getRoleRedirect } from "./utils/get-role-redirect";
 
 const isProtected = (path: string) =>
-  PROTECTED_ROUTES.some((route) => path.startsWith(route));
+  PROTECTED_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
 
-const isAuth = (path: string) => AUTH_ROUTES.some((p) => path.startsWith(p));
+const isAuth = (path: string) =>
+  AUTH_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
+
+const getSafeRedirect = (req: NextRequest, path: string | null, fallback: string) => {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return new URL(fallback, req.url);
+  const destination = new URL(path, req.url);
+  return destination.origin === req.nextUrl.origin
+    ? destination
+    : new URL(fallback, req.url);
+};
 // This function can be marked `async` if using `await` inside
 export async function proxy(req: NextRequest) {
   const token = req.cookies.get(ACCESS_TOKEN)?.value;
@@ -50,8 +58,6 @@ export async function proxy(req: NextRequest) {
         algorithms: ["HS256"],
       });
 
-      console.log("ROLE:", payload.role);
-
       const role = payload.role as string;
 
       if (role === UserRole.ADMIN) {
@@ -62,19 +68,10 @@ export async function proxy(req: NextRequest) {
         return NextResponse.redirect(new URL("/instructor", req.url));
       }
 
-      if (role === UserRole.STUDENT) {
-        return NextResponse.redirect(new URL("/", req.url));
-      }
-    } catch (err) {
-      console.error("JWT VERIFY ERROR:", err);
-
-      return NextResponse.json({
-        error: "JWT verification failed",
-        message: err instanceof Error ? err.message : "Unknown error",
-        // Debug Amplify env variables
-        jwtSecretExists: !!process.env.NEXT_PUBLIC_JWT_SECRET,
-        jwtSecretLength: process.env.NEXT_PUBLIC_JWT_SECRET?.length ?? 0,
-      });
+    } catch {
+      const response = NextResponse.next();
+      response.cookies.delete(ACCESS_TOKEN);
+      return response;
     }
   }
 
@@ -97,7 +94,7 @@ export async function proxy(req: NextRequest) {
       const redir = req.nextUrl.searchParams.get("redir");
 
       return NextResponse.redirect(
-        new URL(redir || getRoleRedirect(role), req.url),
+        getSafeRedirect(req, redir, getRoleRedirect(role)),
       );
     } catch {
       const res = NextResponse.next();
@@ -123,14 +120,12 @@ export async function proxy(req: NextRequest) {
       );
       const { payload } = await jwtVerify(token, secret);
       const role = payload.role as string;
-      console.log("User role from token:", role);
-
       if (!hasAccess(pathname, role)) {
         return NextResponse.redirect(new URL("/403", req.url));
       }
 
       return NextResponse.next();
-    } catch (error) {
+    } catch {
       const redirectUrl = new URL(LOGIN_ROUTE, req.url);
       redirectUrl.searchParams.set("redir", pathname);
 
@@ -140,13 +135,6 @@ export async function proxy(req: NextRequest) {
       return res;
     }
   }
-
-  console.log(
-    req.cookies.getAll().map((c) => ({
-      name: c.name,
-      value: c.value.substring(0, 20),
-    })),
-  );
 
   return NextResponse.next();
 }
