@@ -9,7 +9,6 @@ import { ThemeModeToggle } from "@/components/Theme/theme-toggle";
 import { LOGIN_ROUTE, SIGNUP_ROUTE } from "@/utils/routes";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import Image from "next/image";
 import { useUserInfoStore } from "@/store/userInfo-store";
 import { UserAvatarDropdownMenu } from "@/app/(root)/_components/user-avatar-dropdown-menu";
 import { ACCESS_TOKEN, UserRole } from "@/utils/contants";
@@ -40,7 +39,7 @@ const Navbar = () => {
       className="fixed top-0 left-0 right-0 z-50 bg-background/10 backdrop-blur-md border-b border-border"
     >
       <div className="px-4 mx-auto">
-        <div className="flex h-18 items-center justify-between">
+        <div className="flex h-16 items-center justify-between">
           <Link href="/">
             <motion.div
               initial={{ opacity: 0 }}

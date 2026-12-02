@@ -53,6 +53,15 @@ export type Lecture = {
   order: number;
   sectionId: string;
   videoUrl?: string | null;
+  video?: {
+    id: string;
+    title?: string | null;
+    originalUrl: string;
+    streamUrl: string | null;
+    thumbnailUrl: string | null;
+    duration: number | null;
+    status: string;
+  } | null;
   duration?: number | null;
   createdAt?: string;
   updatedAt?: string;
@@ -75,6 +84,10 @@ export interface Course {
   totalDuration: number;
   totalLectures: number;
   status: string;
+  subtitle?: string | null;
+  promoVideo?: string | null;
+  learningObjectives?: string[];
+  prerequisites?: string[];
   sections: Section[];
 
   seoTitle?: string | null;

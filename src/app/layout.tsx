@@ -9,7 +9,7 @@ import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 import { safeFetch } from "@/utils/safe-fetch";
 import { UserInfoProfileType } from "@/types/auth-types";
-import Navbar from "@/lms-pages/landing-page/NavBar";
+import ConditionalNavbar from "@/components/common/conditional-navbar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -77,7 +77,7 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <QueryProvider>
             <UserProvider initialUser={user}>
-              <Navbar />
+              <ConditionalNavbar />
               {children}
               <Toaster />
             </UserProvider>
