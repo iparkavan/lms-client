@@ -204,7 +204,7 @@ const CourseList = ({
               <small>{error}</small>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-4 gap-6">
             {visibleCourses.length > 0 ? (
               visibleCourses.map((course, index) => (
                 <motion.div
@@ -243,16 +243,16 @@ const CourseList = ({
                         )}
                       </div>
 
-                      <CardHeader className="space-y-2">
+                      <CardHeader className="space-y-1">
                         <CardTitle className="text-lg line-clamp-2 group-hover:text-primary transition-colors">
                           {course.title}
                         </CardTitle>
-                        <CardDescription className="text-sm">
+                        <CardDescription className="text-sm ">
                           {course.instructor.user.name}
                         </CardDescription>
                       </CardHeader>
 
-                      <CardContent className="space-y-3">
+                      <CardContent className="space-y-1">
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1">
                             <span className="font-bold text-sm">
