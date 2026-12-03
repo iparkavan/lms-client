@@ -1,92 +1,117 @@
 "use client";
-import {
-  usePaymentInitiate,
-  useVerifyPaymentInitiate,
-} from "@/hooks/payment-hook";
-import { RazorpayOptions } from "@/types/razorpay";
-import React from "react";
-import { Button } from "../ui/button";
-import { CreatePaymentResponse } from "@/types/payment-types";
-import { useUserInfoStore } from "@/store/userInfo-store";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { usePaymentInitiate, useVerifyPaymentInitiate } from "@/hooks/payment-hook";
+import { PaymentGatewayName, CreatePaymentResponse } from "@/types/payment-types";
+import { RazorpayOptions, RazorpayPaymentSuccess } from "@/types/razorpay";
+import { useUserInfoStore } from "@/store/userInfo-store";
+import { Button } from "../ui/button";
 
 interface RazorpayButtonProps {
-  amount: number;
   courseId: string;
-  gateway: "RAZORPAY" | "STRIPE" | "PAYPAL";
+  gateway: PaymentGatewayName;
   courseTitle: string;
 }
 
-const RazorpayButton: React.FC<RazorpayButtonProps> = ({
-  amount,
-  courseId,
-  gateway,
-  courseTitle,
-}) => {
-  const { user } = useUserInfoStore();
+function getErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Payment could not be completed. Please try again.";
+}
 
-  const { mutate: initiatePaymentMutate, isPending: isPaymentPending } =
-    usePaymentInitiate();
-  const { mutate: verifyPaymentMutate, isPending: isVerifyPaymentPending } =
-    useVerifyPaymentInitiate();
+const RazorpayButton = ({ courseId, gateway, courseTitle }: RazorpayButtonProps) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user } = useUserInfoStore();
+  const { mutateAsync: initiatePayment, isPending: isInitiating } = usePaymentInitiate();
+  const { mutateAsync: verifyPayment } = useVerifyPaymentInitiate();
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const checkoutStarted = useRef(false);
 
   const handlePayment = async () => {
+    if (checkoutStarted.current) return;
+    if (gateway !== "RAZORPAY") {
+      toast.error(`${gateway} checkout is not configured yet.`);
+      return;
+    }
+    if (!window.Razorpay) {
+      toast.error("Payment checkout did not load. Refresh the page and try again.");
+      return;
+    }
+
+    checkoutStarted.current = true;
     try {
-      // 1️⃣ Call backend API to create Razorpay order
+      const data = (await initiatePayment({ courseId, gateway })) as CreatePaymentResponse;
+      if (data.paymentGatewayData.gateway !== "RAZORPAY") {
+        throw new Error("The server returned an unsupported checkout provider.");
+      }
 
-      initiatePaymentMutate(
-        { amount, courseId, gateway },
-        {
-          onSuccess: (data: CreatePaymentResponse) => {
-            const {
-              id: razorpayOrderId,
-              currency,
-              amount: orderAmount,
-            } = data.paymentGatewayData;
-
-            // 2️⃣ Open Razorpay checkout
-            const options: RazorpayOptions = {
-              key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!,
-              amount: orderAmount, // paise
-              currency: currency,
-              name: "MaxSkill.ai",
-              description: `Purchase Course: ${courseTitle}`,
-              order_id: razorpayOrderId,
-              handler: async function (response) {
-                verifyPaymentMutate(response, {
-                  onSuccess: () => {
-                    toast.success("✅ Course Purchased Successfull");
-                    window.location.reload();
-                  },
-                });
-              },
-              prefill: {
-                name: user?.name,
-                email: user?.email,
-                // contact: user?.email,
-              },
-              theme: { color: "#4F46E5" },
-            };
-
-            const rzp = new (window as any).Razorpay(options);
-            rzp.open();
+      let paymentFailed = false;
+      const options: RazorpayOptions = {
+        key: data.paymentGatewayData.publicKey,
+        amount: data.paymentGatewayData.amount,
+        currency: data.paymentGatewayData.currency,
+        name: "Learnify",
+        description: `Purchase course: ${courseTitle}`,
+        order_id: data.paymentGatewayData.id,
+        prefill: {
+          name: user?.name || undefined,
+          email: user?.email || undefined,
+        },
+        theme: { color: "#6d28d9" },
+        modal: {
+          ondismiss: () => {
+            setIsCheckoutOpen(false);
+            checkoutStarted.current = false;
+            if (!paymentFailed) toast.info("Checkout was closed. No payment was confirmed.");
           },
-        }
-      );
-    } catch (err: any) {
-      console.error(err);
-      alert(err.message);
+        },
+        handler: async (response: RazorpayPaymentSuccess) => {
+          setIsVerifying(true);
+          try {
+            const result = await verifyPayment({ gateway, response });
+            if (!result?.success) {
+              throw new Error("Payment verification is still pending. Please check your enrollment before retrying.");
+            }
+            toast.success("Payment successful. You are enrolled in the course.");
+            await queryClient.invalidateQueries({ queryKey: ["enrollment-status", courseId] });
+            router.refresh();
+          } catch (error) {
+            toast.error(getErrorMessage(error));
+          } finally {
+            setIsVerifying(false);
+            setIsCheckoutOpen(false);
+            checkoutStarted.current = false;
+          }
+        },
+      };
+
+      const checkout = new window.Razorpay(options);
+      checkout.on("payment.failed", (response) => {
+        paymentFailed = true;
+        setIsCheckoutOpen(false);
+        checkoutStarted.current = false;
+        toast.error(response.error?.description || "Payment failed. You can try again.");
+      });
+      checkout.open();
+      setIsCheckoutOpen(true);
+    } catch (error) {
+      checkoutStarted.current = false;
+      setIsCheckoutOpen(false);
+      toast.error(getErrorMessage(error));
     }
   };
 
   return (
     <Button
       onClick={handlePayment}
-      // variant="outline"
       className="w-full"
       size="lg"
+      disabled={isInitiating || isCheckoutOpen || isVerifying}
     >
-      Buy Now
+      {isInitiating ? "Creating secure checkout…" : isVerifying ? "Verifying payment…" : "Buy Now"}
     </Button>
   );
 };

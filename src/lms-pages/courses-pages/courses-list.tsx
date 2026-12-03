@@ -17,12 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Star,
-  Clock,
-  Users,
-  Search,
-} from "lucide-react";
+import { Star, Clock, Users, Search } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -55,16 +50,37 @@ const CourseList = ({
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
   const [selectedLevel, setSelectedLevel] = useState("All Levels");
   const [sortBy, setSortBy] = useState("Most Popular");
-  const categoryOptions = ["All Categories", ...new Set(courses.map((course) => course.category?.name).filter((name): name is string => Boolean(name)))];
+  const categoryOptions = [
+    "All Categories",
+    ...new Set(
+      courses
+        .map((course) => course.category?.name)
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ];
   const visibleCourses = courses
-    .filter((course) => selectedCategory === "All Categories" || course.category?.name === selectedCategory)
-    .filter((course) => selectedLevel === "All Levels" || course.level === selectedLevel.toUpperCase())
-    .filter((course) => `${course.title} ${course.instructor?.user?.name ?? ""}`.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    .filter(
+      (course) =>
+        selectedCategory === "All Categories" ||
+        course.category?.name === selectedCategory,
+    )
+    .filter(
+      (course) =>
+        selectedLevel === "All Levels" ||
+        course.level === selectedLevel.toUpperCase(),
+    )
+    .filter((course) =>
+      `${course.title} ${course.instructor?.user?.name ?? ""}`
+        .toLowerCase()
+        .includes(searchQuery.trim().toLowerCase()),
+    )
     .sort((a, b) => {
       if (sortBy === "Price: Low to High") return a.price - b.price;
       if (sortBy === "Price: High to Low") return b.price - a.price;
-      if (sortBy === "Newest") return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-      if (sortBy === "Highest Rated") return b.instructor.rating - a.instructor.rating;
+      if (sortBy === "Newest")
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      if (sortBy === "Highest Rated")
+        return b.instructor.rating - a.instructor.rating;
       return b._count.enrollments - a._count.enrollments;
     });
 
@@ -200,16 +216,25 @@ const CourseList = ({
                   whileHover={{ y: -8 }}
                 >
                   <Link href={`/courses/${course.slug}`}>
-                      <Card className="h-full overflow-hidden group pb-6 cursor-pointer border-border hover:border-primary/50 transition-all duration-300 hover:shadow-medium">
-                      <div className="relative overflow-hidden">
-                        {course.thumbnail && (
+                    <Card className="h-full overflow-hidden group p-0 pb-6 cursor-pointer border-border hover:border-primary/50 transition-all duration-300 hover:shadow-medium">
+                      <div className="relative aspect-video w-full overflow-hidden bg-muted">
+                        {course.thumbnail ? (
                           <Image
                             fill
                             sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
                             src={course.thumbnail}
                             alt={course.title}
-                            className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-110"
+                            className="object-cover transition-transform duration-300 group-hover:scale-110"
                           />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="flex h-full items-center justify-center bg-linear-to-br from-primary/15 via-muted to-accent/20"
+                          >
+                            <span className="text-4xl font-bold text-primary/40">
+                              {course.title.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
                         )}
                         {course && (
                           <Badge className="absolute top-3 left-3 bg-accent text-accent-foreground border-0">
@@ -230,7 +255,9 @@ const CourseList = ({
                       <CardContent className="space-y-3">
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1">
-                            <span className="font-bold text-sm">{course.instructor.rating.toFixed(1)}</span>
+                            <span className="font-bold text-sm">
+                              {course.instructor.rating.toFixed(1)}
+                            </span>
                             <div className="flex">
                               {[...Array(5)].map((_, i) => (
                                 <Star
@@ -267,10 +294,16 @@ const CourseList = ({
                         <div className="flex items-center justify-between pt-2">
                           <div className="flex items-baseline gap-2">
                             <span className="text-xl font-bold">
-                              {course.price.toLocaleString(undefined, { style: "currency", currency: "INR" })}
+                              {course.price.toLocaleString(undefined, {
+                                style: "currency",
+                                currency: "INR",
+                              })}
                             </span>
                             <span className="text-sm text-muted-foreground line-through">
-                              {course.originalPrice.toLocaleString(undefined, { style: "currency", currency: "INR" })}
+                              {course.originalPrice.toLocaleString(undefined, {
+                                style: "currency",
+                                currency: "INR",
+                              })}
                             </span>
                           </div>
                           <Badge variant="secondary" className="text-xs">
@@ -284,7 +317,9 @@ const CourseList = ({
               ))
             ) : (
               <p className="col-span-full py-12 text-center text-muted-foreground">
-                {error ? "Courses are temporarily unavailable. Please try again later." : "No courses match your filters."}
+                {error
+                  ? "Courses are temporarily unavailable. Please try again later."
+                  : "No courses match your filters."}
               </p>
             )}
           </div>

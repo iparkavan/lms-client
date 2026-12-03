@@ -196,10 +196,10 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                         <div>
                           <div className="flex items-baseline gap-2">
                             <span className="text-3xl font-bold">
-                              ${course.price}
+                              ₹{course.price}
                             </span>
                             <span className="text-lg text-muted-foreground line-through">
-                              ${course.originalPrice}
+                              ₹{course.originalPrice}
                             </span>
                             <Badge variant="destructive">
                               {discountPercentage}% OFF
@@ -222,7 +222,6 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                           ) : (
                             <RazorpayButton
                               courseId={course.id}
-                              amount={course.price}
                               gateway="RAZORPAY"
                               courseTitle={course.title}
                             />
@@ -531,10 +530,10 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                     <div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-3xl font-bold">
-                          ${course.price}
+                          ₹{course.price}
                         </span>
                         <span className="text-lg text-muted-foreground line-through">
-                          ${course.originalPrice}
+                          ₹{course.originalPrice}
                         </span>
                         <Badge variant="destructive">
                           {discountPercentage}% OFF
@@ -557,7 +556,6 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                       ) : (
                         <RazorpayButton
                           courseId={course.id}
-                          amount={course.price}
                           gateway="RAZORPAY"
                           courseTitle={course.title}
                         />

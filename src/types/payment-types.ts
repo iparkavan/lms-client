@@ -15,9 +15,19 @@ export interface OrderResponse {
 }
 
 export interface PaymentGatewayData {
+  gateway: PaymentGatewayName;
   id: string;
+  /** Minor currency units (paise for INR). */
   amount: number;
   currency: string;
+  publicKey: string;
+}
+
+export type PaymentGatewayName = "RAZORPAY" | "STRIPE" | "PAYPAL";
+
+export interface PaymentVerificationRequest {
+  gateway: PaymentGatewayName;
+  response: unknown;
 }
 
 export interface CreatePaymentResponse {
