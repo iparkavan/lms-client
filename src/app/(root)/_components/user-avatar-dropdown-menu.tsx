@@ -53,9 +53,15 @@ export function UserAvatarDropdownMenu({
       modal={false}
     >
       <DropdownMenuTrigger asChild>
-        <Avatar className="cursor-pointer">
-          <AvatarFallback>{initial}</AvatarFallback>
-        </Avatar>
+        <button
+          type="button"
+          aria-label="Open account menu"
+          className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Avatar>
+            <AvatarFallback>{initial}</AvatarFallback>
+          </Avatar>
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60" align="end" sideOffset={12}>
         <DropdownMenuLabel className="font-normal">
