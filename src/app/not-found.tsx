@@ -1,82 +1,47 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { cookies } from "next/headers";
+import { jwtDecode } from "jwt-decode";
 import { HomeIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ACCESS_TOKEN, UserRole } from "@/utils/contants";
 
-import { jwtDecode } from "jwt-decode";
-import Cookies from "js-cookie";
-import { useEffect, useState } from "react";
-import { UserRole } from "@/utils/contants";
-
-type TokenPayload = {
-  role?: UserRole;
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: { index: false, follow: false },
 };
 
-export default function NotFound() {
-  const [homeRoute, setHomeRoute] = useState("/");
+type TokenPayload = { role?: UserRole };
 
-  useEffect(() => {
-    const token = Cookies.get("accessToken");
+export default async function NotFound() {
+  const token = (await cookies()).get(ACCESS_TOKEN)?.value;
+  let homeRoute = "/";
 
-    if (!token) return;
-
+  if (token) {
     try {
-      const decoded = jwtDecode<TokenPayload>(token);
-
-      switch (decoded.role) {
-        case UserRole.ADMIN:
-          setHomeRoute("/admin");
-          break;
-
-        case UserRole.INSTRUCTOR:
-          setHomeRoute("/instructor");
-          break;
-
-        case UserRole.STUDENT:
-          setHomeRoute("/");
-          break;
-
-        default:
-          setHomeRoute("/");
-      }
+      const { role } = jwtDecode<TokenPayload>(token);
+      if (role === UserRole.ADMIN) homeRoute = "/admin";
+      else if (role === UserRole.INSTRUCTOR) homeRoute = "/instructor";
     } catch {
-      setHomeRoute("/");
+      // Keep unauthenticated users on the public home page.
     }
-  }, []);
+  }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 text-center px-6">
-      <motion.h1
-        initial={{ opacity: 0, y: -30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-6xl font-bold text-gray-800"
-      >
-        404
-      </motion.h1>
-
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.2, duration: 0.5 }}
-        className="text-gray-600 mt-4 text-lg"
-      >
-        Oops! The page you’re looking for doesn’t exist.
-      </motion.p>
-
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.4, duration: 0.5 }}
-        className="mt-8"
-      >
-        <Link href={homeRoute} className={buttonVariants()}>
-          <HomeIcon size={20} />
-          Back to Home
-        </Link>
-      </motion.div>
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center">
+      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">
+        Error 404
+      </p>
+      <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-6xl">
+        Page not found
+      </h1>
+      <p className="mt-4 max-w-md text-muted-foreground">
+        The page you’re looking for may have moved or no longer exists.
+      </p>
+      <Link href={homeRoute} className={`${buttonVariants()} mt-8`}>
+        <HomeIcon className="mr-2 h-4 w-4" />
+        Back to Learnify
+      </Link>
+    </main>
   );
 }

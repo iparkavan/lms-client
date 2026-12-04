@@ -1,4 +1,9 @@
-import InstructorNavbar from "@/components/instructor/common/instructor-navbar";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Instructor dashboard",
+  robots: { index: false, follow: false },
+};
 
 export default function InstructorLayout({
   children,
@@ -7,7 +12,6 @@ export default function InstructorLayout({
 }>) {
   return (
     <div className="">
-      <InstructorNavbar />
       <div className="container mx-auto px-4 py-8">{children}</div>
     </div>
   );

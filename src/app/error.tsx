@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 
-export default function GlobalError({ error, reset }: any) {
+export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
 
   return (
@@ -12,11 +12,13 @@ export default function GlobalError({ error, reset }: any) {
         <h1 className="text-3xl font-bold mb-4 text-red-600">
           Something went wrong
         </h1>
-        <p className="mb-6">{error.message}</p>
-        <Button
-          onClick={() => router.push("/")}
-          // className="px-4 py-2 bg-blue-600 text-white rounded"
-        >
+        <p className="mb-6 text-muted-foreground">
+          We couldn’t load this page. Please try again.
+        </p>
+        <Button onClick={reset}>
+          Try again
+        </Button>
+        <Button variant="link" onClick={() => router.push("/")}>
           Go to home
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import "server-only";
 
 export async function safeFetch<T>(
   url: string,
@@ -9,16 +9,7 @@ export async function safeFetch<T>(
   const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
-    let cookieHeader = "";
-    try {
-      const cookieStore = await cookies();
-      cookieHeader = cookieStore.getAll().map(({ name, value }) => `${name}=${value}`).join("; ");
-    } catch {
-      // Client-side requests use browser-managed credentials.
-    }
-
     const headers = new Headers(options.headers);
-    if (cookieHeader && !headers.has("Cookie")) headers.set("Cookie", cookieHeader);
 
     const response = await fetch(url, {
       ...options,

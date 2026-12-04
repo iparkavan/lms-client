@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { safeFetch } from "@/utils/safe-fetch";
 import { UserInfoProfileType } from "@/types/auth-types";
 import ConditionalNavbar from "@/components/common/conditional-navbar";
+import { getApiBaseUrl, getSiteUrl } from "@/utils/server-config";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -21,24 +22,35 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Learnify",
-    template: "%s - Learnify",
-  },
-  description: "LMS Platform",
-  twitter: {
-    card: "summary_large_image",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const description =
+    "Learn practical skills with expert-led online courses on Learnify.";
+  return {
+    metadataBase: await getSiteUrl(),
+    title: { default: "Learnify", template: "%s | Learnify" },
+    applicationName: "Learnify",
+    description,
+    keywords: ["online courses", "e-learning", "professional development", "Learnify"],
+    openGraph: {
+      type: "website",
+      siteName: "Learnify",
+      title: "Learnify | Learn practical skills online",
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Learnify | Learn practical skills online",
+      description,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  const API_URL = getApiBaseUrl();
 
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token")?.value;
@@ -77,7 +89,7 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <QueryProvider>
             <UserProvider initialUser={user}>
-              <ConditionalNavbar />
+              <ConditionalNavbar initialUser={user} />
               {children}
               <Toaster />
             </UserProvider>

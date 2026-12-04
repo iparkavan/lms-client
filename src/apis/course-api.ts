@@ -2,13 +2,14 @@ import { CourseFormData } from "@/schema/course-schema";
 import {
   CreateCoursePayload,
   CreateCourseResponse,
+  CoursesResponse,
   SaveCoursePayload,
 } from "@/types/course-types";
 import { GetCourseByIdResponse } from "@/types/instructor-course-types";
 import axiosClient from "@/utils/axios-client";
 
-export const getAllCourses = async (): Promise<{}> => {
-  const res = await axiosClient.get(`/courses`);
+export const getAllCourses = async (): Promise<CoursesResponse> => {
+  const res = await axiosClient.get<CoursesResponse>(`/courses`);
   return res.data;
 };
 

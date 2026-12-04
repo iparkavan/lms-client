@@ -1,6 +1,6 @@
 export const ACCESS_TOKEN = "access_token";
 
-export type UserRoleType = "STUDENT" | "INSTRUCTOR";
+export type UserRoleType = "STUDENT" | "INSTRUCTOR" | "ADMIN";
 
 export enum UserRole {
   ADMIN = "ADMIN",

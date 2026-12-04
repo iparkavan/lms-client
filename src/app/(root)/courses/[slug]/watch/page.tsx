@@ -1,27 +1,41 @@
 import VideoPlayer from "@/lms-pages/video-player-page";
-import { Course } from "@/types/course-types";
+import type { Course } from "@/types/course-types";
 import { safeFetch } from "@/utils/safe-fetch";
 import { notFound } from "next/navigation";
-import React from "react";
+import type { Metadata } from "next";
+import { cache } from "react";
+import { getApiBaseUrl } from "@/utils/server-config";
 
 interface WatchPageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
-const page = async ({ params }: WatchPageProps) => {
-  const { slug } = await params;
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-  const { data: course, error } = await safeFetch<Course>(
-    `${API_URL}/courses/${slug}`,
-    { cache: "no-store" },
-    {} as Course,
+const getCourse = cache(async (slug: string) => {
+  const { data, error } = await safeFetch<Course | null>(
+    `${getApiBaseUrl()}/courses/${encodeURIComponent(slug)}`,
+    { next: { revalidate: 300 } },
+    null,
   );
-  if (error || !course.id) notFound();
-  return (
-    <div>
-      <VideoPlayer course={course} />
-    </div>
-  );
-};
 
-export default page;
+  return error ? null : data;
+});
+
+export async function generateMetadata({
+  params,
+}: WatchPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const course = await getCourse(slug);
+
+  return {
+    title: course ? `Course: ${course.title}` : "Course video player",
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function WatchPage({ params }: WatchPageProps) {
+  const { slug } = await params;
+  const course = await getCourse(slug);
+  if (!course) notFound();
+
+  return <VideoPlayer course={course} />;
+}

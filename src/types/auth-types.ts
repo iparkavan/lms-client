@@ -1,8 +1,10 @@
+import type { UserRoleType } from "@/utils/contants";
+
 export interface UserType {
   id: string;
   name: string;
   email: string;
-  role: "STUDENT" | "INSTRUCTOR" | "ADMIN";
+  role: UserRoleType;
 }
 
 export interface UserInfoProfileType extends UserType {

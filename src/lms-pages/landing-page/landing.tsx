@@ -5,16 +5,18 @@ import Hero from "./Hero";
 import Features from "./Features";
 import Courses from "./Courses";
 import { useUserInfoStore } from "@/store/userInfo-store";
-import { Course } from "@/types/course-types";
+import type { CategoriesResponse, CoursesResponse } from "@/types/course-types";
 import Contact from "./contacts";
 import CTA from "./CTA";
 import Pricing from "./pricing";
 
 const LandingPage = ({
-  courses,
+  courseResponse,
+  categories,
   error,
 }: {
-  courses: Course[];
+  courseResponse: CoursesResponse;
+  categories: CategoriesResponse["categories"];
   error: string;
 }) => {
   const { user } = useUserInfoStore();
@@ -26,7 +28,7 @@ const LandingPage = ({
           <Hero />
         </>
       )}
-      <CourseList courses={courses} error={error} />
+      <CourseList initialResponse={courseResponse} categories={categories} error={error} />
       {!user && (
         <>
           {/* <Courses /> */}

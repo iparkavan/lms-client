@@ -1,8 +1,10 @@
 import { updateCourseMutateFn } from "@/apis/course-api";
 import { CourseFormData } from "@/schema/course-schema";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export const useUpdateCourse = () => {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: ({
       courseId,
@@ -12,5 +14,8 @@ export const useUpdateCourse = () => {
       data: Partial<CourseFormData>;
     }) => updateCourseMutateFn({ courseId, data }),
     mutationKey: ["update-course"],
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["courses"] });
+    },
   });
 };

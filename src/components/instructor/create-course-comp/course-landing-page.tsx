@@ -31,10 +31,13 @@ import { CourseFormData } from "@/schema/course-schema";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
+import type { Category } from "@/types/course-types";
 
 interface CourseLandingPageSectionProps {
   form: UseFormReturn<CourseFormData>;
-  categories: string[];
+  categories: Category[];
+  categoriesLoading?: boolean;
+  categoriesError?: string;
   levels: string[];
   languages: string[];
   onCourseImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -60,6 +63,8 @@ interface CourseLandingPageSectionProps {
 const CourseLandingPageSection: React.FC<CourseLandingPageSectionProps> = ({
   form,
   categories,
+  categoriesLoading = false,
+  categoriesError,
   levels,
   languages,
   onCourseImageUpload,
@@ -195,8 +200,9 @@ const CourseLandingPageSection: React.FC<CourseLandingPageSectionProps> = ({
                     Category
                   </FormLabel>
                   <Select
+                    value={field.value}
                     onValueChange={field.onChange}
-                    defaultValue={field.value}
+                    disabled={categoriesLoading}
                   >
                     <FormControl>
                       <SelectTrigger className="bg-background border-border">
@@ -204,16 +210,26 @@ const CourseLandingPageSection: React.FC<CourseLandingPageSectionProps> = ({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent className="bg-popover border-border">
-                      {categories.map((cat) => (
+                      {categories.map((category) => (
                         <SelectItem
-                          key={cat}
-                          value={"cmmr9w71j0000vouif9rejt28"}
+                          key={category.id}
+                          value={category.id}
                         >
-                          {cat}
+                          {category.name}
                         </SelectItem>
                       ))}
+                      {!categoriesLoading && categories.length === 0 && (
+                        <SelectItem value="__no-categories__" disabled>
+                          No categories available
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
+                  {categoriesError && (
+                    <FormDescription className="text-destructive">
+                      {categoriesError}
+                    </FormDescription>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}

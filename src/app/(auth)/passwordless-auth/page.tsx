@@ -1,7 +1,10 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { PasswordLessAuthForm } from "../_components/passwordless-auth-form";
-import Navbar from "@/lms-pages/landing-page/NavBar";
-// import { GalleryVerticalEnd } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Sign in or create an account",
+};
 
 const page = () => {
   return (

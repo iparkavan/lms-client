@@ -1,42 +1,43 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useUserInfoStore } from "@/store/userInfo-store";
 import { ACCESS_TOKEN } from "@/utils/contants";
+import type { UserRoleType } from "@/utils/contants";
 import { getInitialConverter } from "@/utils/initial-converter";
 import { LOGIN_ROUTE } from "@/utils/routes";
+import type { UserInfoProfileType } from "@/types/auth-types";
 import Cookies from "js-cookie";
-import { Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-type UserAvatarDropdownMenuType = {
+type UserAvatarDropdownMenuProps = {
+  user: UserInfoProfileType;
   isAvatarMenuOpen: boolean;
   setIsOpenAvatarMenuOpen: (value: boolean) => void;
 };
 
+const roleLinks: Record<UserRoleType, { label: string; href: string }[]> = {
+  STUDENT: [{ label: "Explore courses", href: "/#courses" }],
+  INSTRUCTOR: [
+    { label: "Instructor dashboard", href: "/instructor" },
+    { label: "My courses", href: "/instructor/courses" },
+  ],
+  ADMIN: [{ label: "Admin dashboard", href: "/admin" }],
+};
+
 export function UserAvatarDropdownMenu({
+  user,
   isAvatarMenuOpen,
   setIsOpenAvatarMenuOpen,
-}: UserAvatarDropdownMenuType) {
-  const { user } = useUserInfoStore();
-
-  console.log("User in dropdown menu", user);
-
-  const initial = getInitialConverter(user?.name || "Guest");
-
-  const { clearUser } = useUserInfoStore();
+}: UserAvatarDropdownMenuProps) {
+  const initial = getInitialConverter(user.name || "Guest");
+  const clearUser = useUserInfoStore((state) => state.clearUser);
   const router = useRouter();
 
   const logoutHandler = () => {
@@ -52,85 +53,39 @@ export function UserAvatarDropdownMenu({
       modal={false}
     >
       <DropdownMenuTrigger asChild>
-        <Avatar>
-          {/* <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" /> */}
+        <Avatar className="cursor-pointer">
           <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-60" align="end" sideOffset={20}>
-        <DropdownMenuLabel>My Account</DropdownMenuLabel>
-        <DropdownMenuGroup>
-          <DropdownMenuItem className="">
-            <div className="flex items-center gap-4 ">
-              <Avatar className="h-12 w-12">
-                {/* <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" /> */}
-                <AvatarFallback>{initial}</AvatarFallback>
-              </Avatar>
-              <div>
-                <h2 className="text-xs font-semibold ">{user?.name}</h2>
-                <p className="text-xs">{user?.email}</p>
-              </div>
+      <DropdownMenuContent className="w-60" align="end" sideOffset={12}>
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex items-center gap-3">
+            <Avatar className="h-10 w-10">
+              <AvatarFallback>{initial}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {user.role.toLowerCase()}
+              </p>
             </div>
-            {/* <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut> */}
-          </DropdownMenuItem>
+          </div>
+        </DropdownMenuLabel>
 
-          <DropdownMenuItem>My learning</DropdownMenuItem>
-          <DropdownMenuItem>My cart</DropdownMenuItem>
-          <DropdownMenuItem>Wishlist</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {roleLinks[user.role].map((item) => (
           <DropdownMenuItem
-          // onSelect={openInstructorDashboard}
+            key={item.href}
+            onSelect={() => router.push(item.href)}
           >
-            Instructor dashboard
+            {item.label}
           </DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>Notifications</DropdownMenuItem>
-          <DropdownMenuItem>
-            Messages <span>1</span>
-          </DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>Account settings</DropdownMenuItem>
-          <DropdownMenuItem>Payment methods</DropdownMenuItem>
-          <DropdownMenuItem>Subscriptions</DropdownMenuItem>
-          <DropdownMenuItem>Learnify credits</DropdownMenuItem>
-          <DropdownMenuItem>Purchase history</DropdownMenuItem>
-          <DropdownMenuItem>
-            Language <span>English</span> <Globe aria-hidden="true" />
-          </DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>Public profile</DropdownMenuItem>
-          <DropdownMenuItem>Edit profile</DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>Help and Support</DropdownMenuItem>
-          <DropdownMenuItem onSelect={logoutHandler}>Log out</DropdownMenuItem>
-        </DropdownMenuGroup>
-        {/* <DropdownMenuGroup>
-          <DropdownMenuItem>Team</DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Invite users</DropdownMenuSubTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuSubContent>
-                <DropdownMenuItem>Email</DropdownMenuItem>
-                <DropdownMenuItem>Message</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>More...</DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuPortal>
-          </DropdownMenuSub>
-          <DropdownMenuItem>
-            New Team
-            <DropdownMenuShortcut>⌘+T</DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </DropdownMenuGroup> */}
-
-        {/* <DropdownMenuItem disabled>API</DropdownMenuItem> */}
-        {/* <DropdownMenuSeparator />
-        <DropdownMenuItem className="" onClick={logoutHandler}>
-          <p className="">Log out</p>
-        </DropdownMenuItem> */}
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={logoutHandler}>Log out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -2,41 +2,80 @@
 
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, Loader, Menu, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ThemeModeToggle } from "@/components/Theme/theme-toggle";
 import { LOGIN_ROUTE, SIGNUP_ROUTE } from "@/utils/routes";
-import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
+import { usePathname, useRouter } from "next/navigation";
 import { useUserInfoStore } from "@/store/userInfo-store";
 import { UserAvatarDropdownMenu } from "@/app/(root)/_components/user-avatar-dropdown-menu";
-import { ACCESS_TOKEN, UserRole } from "@/utils/contants";
-import Cookies from "js-cookie";
+import { UserRole } from "@/utils/contants";
+import type { UserInfoProfileType } from "@/types/auth-types";
+import { createCourseMutateFn } from "@/apis/course-api";
+import { useMutation } from "@tanstack/react-query";
 
-const Navbar = () => {
-  const { user } = useUserInfoStore();
-  const { theme } = useTheme();
-
+const Navbar = ({
+  initialUser = null,
+}: {
+  initialUser?: UserInfoProfileType | null;
+}) => {
+  const storedUser = useUserInfoStore((state) => state.user);
+  const [hasHydrated, setHasHydrated] = useState(false);
+  const user = storedUser ?? (hasHydrated ? null : initialUser);
   const [isOpen, setIsOpen] = useState(false);
-  const [isAvatarMenuOpen, setIsAvatarMenuOpen] = useState(false);
+  const [isDesktopAvatarMenuOpen, setIsDesktopAvatarMenuOpen] = useState(false);
+  const [isMobileAvatarMenuOpen, setIsMobileAvatarMenuOpen] = useState(false);
 
   const router = useRouter();
+  const pathname = usePathname();
 
-  const { clearUser } = useUserInfoStore();
+  const { mutate: createCourseMutate, isPending: isCreateCoursePending } =
+    useMutation({
+      mutationFn: createCourseMutateFn,
+      mutationKey: ["create-course"],
+    });
 
-  const logoutHandler = () => {
-    Cookies.remove(ACCESS_TOKEN);
-    clearUser();
-    router.push(LOGIN_ROUTE);
+  useEffect(() => setHasHydrated(true), []);
+
+  const handleCreateCourse = () => {
+    if (isCreateCoursePending) return;
+
+    createCourseMutate(
+      { title: "Untitled Course" },
+      {
+        onSuccess: (data) => {
+          router.push(`/instructor/courses/${data.course.id}`);
+        },
+      },
+    );
   };
+
+  const roleLinks = useMemo(() => {
+    if (user?.role === UserRole.ADMIN) {
+      return [{ label: "Admin dashboard", href: "/admin" }];
+    }
+    if (user?.role === UserRole.INSTRUCTOR) {
+      return [
+        { label: "Dashboard", href: "/instructor" },
+        { label: "My courses", href: "/instructor/courses" },
+      ];
+    }
+    if (user?.role === UserRole.STUDENT) {
+      return [{ label: "Explore courses", href: "/#courses" }];
+    }
+    return [];
+  }, [user?.role]);
+
+  const isDashboardRoute =
+    pathname.startsWith("/instructor") || pathname.startsWith("/admin");
 
   return (
     <motion.nav
       initial={{ y: -100 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.5 }}
-      className="fixed top-0 left-0 right-0 z-50 bg-background/10 backdrop-blur-md border-b border-border"
+      className={`${isDashboardRoute ? "sticky" : "fixed"} top-0 left-0 right-0 z-50 border-b border-border bg-background/90 backdrop-blur-md`}
     >
       <div className="px-4 mx-auto">
         <div className="flex h-16 items-center justify-between">
@@ -98,6 +137,40 @@ const Navbar = () => {
               </>
             )}
 
+            {user && (
+              <div className="flex items-center gap-6">
+                {roleLinks.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="text-foreground transition-colors hover:text-primary"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                {user.role === UserRole.INSTRUCTOR &&
+                  pathname === "/instructor" && (
+                    <Button
+                      className="bg-gradient-primary transition-opacity hover:opacity-90"
+                      onClick={handleCreateCourse}
+                      disabled={isCreateCoursePending}
+                    >
+                      {isCreateCoursePending ? (
+                        <>
+                          <Loader className="animate-spin" />
+                          Creating course
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Create course
+                        </>
+                      )}
+                    </Button>
+                  )}
+              </div>
+            )}
+
             <div>
               {!user && (
                 <Link
@@ -130,14 +203,11 @@ const Navbar = () => {
                   </Button>
                 </>
               ) : (
-                <div
-                  className="py-6 px-2"
-                  onMouseEnter={() => setIsAvatarMenuOpen(true)}
-                  onMouseLeave={() => setIsAvatarMenuOpen(false)}
-                >
+                <div className="px-2">
                   <UserAvatarDropdownMenu
-                    isAvatarMenuOpen={isAvatarMenuOpen}
-                    setIsOpenAvatarMenuOpen={setIsAvatarMenuOpen}
+                    user={user}
+                    isAvatarMenuOpen={isDesktopAvatarMenuOpen}
+                    setIsOpenAvatarMenuOpen={setIsDesktopAvatarMenuOpen}
                   />
                 </div>
               )}
@@ -185,14 +255,27 @@ const Navbar = () => {
                 </>
               ) : (
                 <>
-                  <Button
-                    // href="/#pricing"
-                    onClick={logoutHandler}
-                    variant={"destructive"}
-                    // className="text-foreground hover:text-primary transition-colors"
-                  >
-                    Logout
-                  </Button>
+                  {roleLinks.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsOpen(false)}
+                      className="text-foreground transition-colors hover:text-primary"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                  {user.role === UserRole.INSTRUCTOR &&
+                    pathname === "/instructor" && (
+                      <Button
+                        onClick={handleCreateCourse}
+                        disabled={isCreateCoursePending}
+                      >
+                        {isCreateCoursePending
+                          ? "Creating course..."
+                          : "Create course"}
+                      </Button>
+                    )}
                 </>
               )}
               <ThemeModeToggle />
@@ -209,24 +292,19 @@ const Navbar = () => {
                     Log In
                   </Button>
                   <Button
-                    onClick={() => {
-                      router.push(
-                        `${SIGNUP_ROUTE}&mode=${UserRole.INSTRUCTOR}`,
-                      );
-                    }}
+                    onClick={() =>
+                      router.push(`${SIGNUP_ROUTE}&mode=${UserRole.STUDENT}`)
+                    }
                   >
                     Sign Up
                   </Button>
                 </>
               ) : (
-                <div
-                  className=""
-                  onMouseEnter={() => setIsAvatarMenuOpen(true)}
-                  onMouseLeave={() => setIsAvatarMenuOpen(false)}
-                >
+                <div>
                   <UserAvatarDropdownMenu
-                    isAvatarMenuOpen={isAvatarMenuOpen}
-                    setIsOpenAvatarMenuOpen={setIsAvatarMenuOpen}
+                    user={user}
+                    isAvatarMenuOpen={isMobileAvatarMenuOpen}
+                    setIsOpenAvatarMenuOpen={setIsMobileAvatarMenuOpen}
                   />
                 </div>
               )}

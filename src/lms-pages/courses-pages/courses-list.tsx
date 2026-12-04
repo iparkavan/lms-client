@@ -18,71 +18,224 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Star, Clock, Users, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
-import { Course } from "@/types/course-types";
+import type { CategoriesResponse, CoursesResponse } from "@/types/course-types";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useUserInfoStore } from "@/store/userInfo-store";
 import { getInitialConverter } from "@/utils/initial-converter";
+import axiosClient from "@/utils/axios-client";
+import { Button } from "@/components/ui/button";
 
-const levels = ["All Levels", "Beginner", "Intermediate", "Advanced"];
-const sortOptions = [
-  "Most Popular",
-  "Highest Rated",
-  "Newest",
-  "Price: Low to High",
-  "Price: High to Low",
+const levels = [
+  { label: "All Levels", value: "all" },
+  { label: "Beginner", value: "BEGINNER" },
+  { label: "Intermediate", value: "INTERMEDIATE" },
+  { label: "Advanced", value: "ADVANCED" },
 ];
+const sortOptions = [
+  { label: "Most Popular", value: "popular" },
+  { label: "Highest Rated", value: "rating" },
+  { label: "Newest", value: "newest" },
+  { label: "Price: Low to High", value: "price-asc" },
+  { label: "Price: High to Low", value: "price-desc" },
+];
+const emptyCourseResponse: CoursesResponse = {
+  courses: [],
+  pagination: {
+    currentPage: 1,
+    pageSize: 12,
+    totalItems: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  },
+};
 
 const CourseList = ({
-  courses,
+  initialResponse: response = emptyCourseResponse,
+  categories: categoryData = [],
   error,
 }: {
-  courses: Course[];
+  initialResponse?: CoursesResponse;
+  categories?: CategoriesResponse["categories"];
   error: string;
 }) => {
+  const initialResponse = response ?? emptyCourseResponse;
+  const categories = Array.isArray(categoryData) ? categoryData : [];
   const { user } = useUserInfoStore();
 
   const initial = getInitialConverter(user?.name || "Guest");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All Categories");
-  const [selectedLevel, setSelectedLevel] = useState("All Levels");
-  const [sortBy, setSortBy] = useState("Most Popular");
-  const categoryOptions = [
-    "All Categories",
-    ...new Set(
-      courses
-        .map((course) => course.category?.name)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ];
-  const visibleCourses = courses
-    .filter(
-      (course) =>
-        selectedCategory === "All Categories" ||
-        course.category?.name === selectedCategory,
-    )
-    .filter(
-      (course) =>
-        selectedLevel === "All Levels" ||
-        course.level === selectedLevel.toUpperCase(),
-    )
-    .filter((course) =>
-      `${course.title} ${course.instructor?.user?.name ?? ""}`
-        .toLowerCase()
-        .includes(searchQuery.trim().toLowerCase()),
-    )
-    .sort((a, b) => {
-      if (sortBy === "Price: Low to High") return a.price - b.price;
-      if (sortBy === "Price: High to Low") return b.price - a.price;
-      if (sortBy === "Newest")
-        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-      if (sortBy === "Highest Rated")
-        return b.instructor.rating - a.instructor.rating;
-      return b._count.enrollments - a._count.enrollments;
-    });
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedLevel, setSelectedLevel] = useState("all");
+  const [sortBy, setSortBy] = useState("popular");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [minPrice, setMinPrice] = useState<number | undefined>();
+  const [maxPrice, setMaxPrice] = useState<number | undefined>();
+  const [urlStateReady, setUrlStateReady] = useState(false);
+
+  useEffect(() => {
+    const syncFiltersFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlSearch = params.get("search") ?? "";
+      const urlCategory = params.get("category") ?? "all";
+      const urlLevel = params.get("level") ?? "all";
+      const urlSort = params.get("sortBy") ?? "popular";
+      const parsedPage = Number(params.get("page"));
+      const parsedPageSize = Number(params.get("pageSize"));
+      const parsedMinPrice = Number(params.get("minPrice"));
+      const parsedMaxPrice = Number(params.get("maxPrice"));
+
+      setSearchQuery(urlSearch);
+      setDebouncedSearch(urlSearch.trim());
+      setSelectedCategory(urlCategory);
+      setSelectedLevel(
+        levels.some((level) => level.value === urlLevel) ? urlLevel : "all",
+      );
+      setSortBy(
+        sortOptions.some((option) => option.value === urlSort)
+          ? urlSort
+          : "popular",
+      );
+      setCurrentPage(
+        Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
+      );
+      setPageSize(
+        Number.isInteger(parsedPageSize) && parsedPageSize > 0
+          ? Math.min(parsedPageSize, 50)
+          : 12,
+      );
+      setMinPrice(
+        params.has("minPrice") &&
+          Number.isFinite(parsedMinPrice) &&
+          parsedMinPrice >= 0
+          ? parsedMinPrice
+          : undefined,
+      );
+      setMaxPrice(
+        params.has("maxPrice") &&
+          Number.isFinite(parsedMaxPrice) &&
+          parsedMaxPrice >= 0
+          ? parsedMaxPrice
+          : undefined,
+      );
+      setUrlStateReady(true);
+    };
+
+    syncFiltersFromUrl();
+    window.addEventListener("popstate", syncFiltersFromUrl);
+    return () => window.removeEventListener("popstate", syncFiltersFromUrl);
+  }, []);
+
+  useEffect(() => {
+    if (!urlStateReady) return;
+    const timeoutId = window.setTimeout(
+      () => setDebouncedSearch(searchQuery.trim()),
+      300,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [searchQuery, urlStateReady]);
+
+  useEffect(() => {
+    if (!urlStateReady) return;
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (selectedCategory !== "all") params.set("category", selectedCategory);
+    if (selectedLevel !== "all") params.set("level", selectedLevel);
+    params.set("sortBy", sortBy);
+    params.set("page", String(currentPage));
+    params.set("pageSize", String(pageSize));
+    if (minPrice !== undefined) params.set("minPrice", String(minPrice));
+    if (maxPrice !== undefined) params.set("maxPrice", String(maxPrice));
+
+    const query = params.toString();
+    if (query !== window.location.search.slice(1)) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?${query}${window.location.hash}`,
+      );
+    }
+  }, [
+    currentPage,
+    debouncedSearch,
+    maxPrice,
+    minPrice,
+    pageSize,
+    selectedCategory,
+    selectedLevel,
+    sortBy,
+    urlStateReady,
+  ]);
+
+  const isInitialQuery =
+    urlStateReady &&
+    debouncedSearch === "" &&
+    selectedCategory === "all" &&
+    selectedLevel === "all" &&
+    sortBy === "popular" &&
+    currentPage === 1 &&
+    pageSize === 12 &&
+    minPrice === undefined &&
+    maxPrice === undefined;
+  const coursesQuery = useQuery({
+    queryKey: [
+      "courses",
+      debouncedSearch,
+      selectedCategory,
+      selectedLevel,
+      sortBy,
+      currentPage,
+      pageSize,
+      minPrice,
+      maxPrice,
+    ],
+    queryFn: async () => {
+      const params = {
+        search: debouncedSearch || undefined,
+        category: selectedCategory === "all" ? undefined : selectedCategory,
+        level: selectedLevel === "all" ? undefined : selectedLevel,
+        sortBy,
+        page: currentPage,
+        pageSize,
+        minPrice,
+        maxPrice,
+      };
+      const response = await axiosClient.get<CoursesResponse>("/courses", {
+        params,
+      });
+      return response.data;
+    },
+    enabled: urlStateReady,
+    initialData: isInitialQuery ? initialResponse : undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+  const visibleCourses = Array.isArray(coursesQuery.data?.courses)
+    ? coursesQuery.data.courses
+    : Array.isArray(initialResponse.courses)
+      ? initialResponse.courses
+      : [];
+  const pagination =
+    coursesQuery.data?.pagination ??
+    initialResponse.pagination ??
+    emptyCourseResponse.pagination;
+  const categoryOptions =
+    categories.length > 0
+      ? categories
+      : (initialResponse.facets?.categories ?? []);
+  const fetchError = coursesQuery.isError
+    ? coursesQuery.error instanceof Error
+      ? coursesQuery.error.message
+      : "Could not load courses. Please try again."
+    : error;
 
   return (
     <section id={"courses"} className="min-h-screen bg-background">
@@ -136,7 +289,10 @@ const CourseList = ({
                 placeholder="Search for courses..."
                 className="pl-12 h-14 text-lg"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           </motion.div>
@@ -150,42 +306,58 @@ const CourseList = ({
             <div className="flex flex-wrap gap-4 items-center">
               <Select
                 value={selectedCategory}
-                onValueChange={setSelectedCategory}
+                onValueChange={(value) => {
+                  setSelectedCategory(value);
+                  setCurrentPage(1);
+                }}
               >
                 <SelectTrigger className="w-[200px]">
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
                   {categoryOptions.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
 
-              <Select value={selectedLevel} onValueChange={setSelectedLevel}>
+              <Select
+                value={selectedLevel}
+                onValueChange={(value) => {
+                  setSelectedLevel(value);
+                  setCurrentPage(1);
+                }}
+              >
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="Level" />
                 </SelectTrigger>
                 <SelectContent>
                   {levels.map((level) => (
-                    <SelectItem key={level} value={level}>
-                      {level}
+                    <SelectItem key={level.value} value={level.value}>
+                      {level.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <Select value={sortBy} onValueChange={setSortBy}>
+            <Select
+              value={sortBy}
+              onValueChange={(value) => {
+                setSortBy(value);
+                setCurrentPage(1);
+              }}
+            >
               <SelectTrigger className="w-[200px]">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
                 {sortOptions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -197,11 +369,11 @@ const CourseList = ({
       {/* Course Grid */}
       <section className="py-16">
         <div className="container mx-auto px-4">
-          {error && (
+          {fetchError && (
             <div className="text-red-500 w-full dark:bg-red-100/10 bg-red-100 p-3 rounded mb-4">
               Failed to load courses — showing fallback.
               <br />
-              <small>{error}</small>
+              <small>{fetchError}</small>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -237,7 +409,7 @@ const CourseList = ({
                           </div>
                         )}
                         {course && (
-                          <Badge className="absolute top-3 left-3 bg-accent text-accent-foreground border-0">
+                          <Badge className="absolute top-3 left-3 border-0 bg-accent text-white transition-colors duration-200">
                             Popular
                           </Badge>
                         )}
@@ -317,10 +489,45 @@ const CourseList = ({
               ))
             ) : (
               <p className="col-span-full py-12 text-center text-muted-foreground">
-                {error
+                {fetchError
                   ? "Courses are temporarily unavailable. Please try again later."
                   : "No courses match your filters."}
               </p>
+            )}
+          </div>
+          <div className="mt-8 flex flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {pagination.totalItems.toLocaleString()} courses
+              {pagination.totalPages > 0 && (
+                <span>
+                  {" "}
+                  · Page {pagination.currentPage} of {pagination.totalPages}
+                </span>
+              )}
+            </p>
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    !pagination.hasPreviousPage || coursesQuery.isFetching
+                  }
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!pagination.hasNextPage || coursesQuery.isFetching}
+                  onClick={() => setCurrentPage((page) => page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
             )}
           </div>
         </div>

@@ -26,7 +26,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import InstructorNavbar from "@/components/instructor/common/instructor-navbar";
 import { Course } from "@/types/course-types";
 import { useRouter } from "next/navigation";
 import Image from "next/image";

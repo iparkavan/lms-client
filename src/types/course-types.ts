@@ -104,6 +104,21 @@ export interface Course {
 
 export interface CoursesResponse {
   courses: Course[];
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
+  facets?: {
+    categories: Pick<Category, "id" | "name" | "slug">[];
+  };
+}
+
+export interface CategoriesResponse {
+  categories: Category[];
 }
 
 export type SaveCoursePayload = {

@@ -65,6 +65,7 @@ import { useUpdateCourse } from "@/hooks/api-hooks/course-hooks";
 import { useDebounce } from "@/hooks/debounce";
 import { useParams } from "next/navigation";
 import { Course, SectionResponse } from "@/types/instructor-course-types";
+import type { CategoriesResponse } from "@/types/course-types";
 import {
   createSectionMutateFn,
   deleteSectionMutateFn,
@@ -101,17 +102,6 @@ const CoursePromotionSection = lazy(
 );
 
 // ─── Static data outside component (stable references) ───────────────────────
-export const categories = [
-  "Web Development",
-  "Mobile Development",
-  "Data Science",
-  "Machine Learning",
-  "Cloud Computing",
-  "DevOps",
-  "Cybersecurity",
-  "Design",
-];
-
 export const levels = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "All LEVELS"];
 
 export const languages = [
@@ -364,6 +354,22 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
     queryFn: () => getCourseByIdQueryFn({ courseId }),
     enabled: !!courseId,
   });
+
+  const {
+    data: categoryResponse,
+    isPending: isCategoriesPending,
+    isError: isCategoriesError,
+  } = useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => {
+      const response = await axiosClient.get<CategoriesResponse>("/categories");
+      return response.data;
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+  const categories = Array.isArray(categoryResponse?.categories)
+    ? categoryResponse.categories
+    : [];
 
   const {
     mutate: deleteSectionMutate,
@@ -1459,6 +1465,10 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
           <CourseLandingPageSection
             form={form}
             categories={categories}
+            categoriesLoading={isCategoriesPending}
+            categoriesError={
+              isCategoriesError ? "Could not load categories. Try again later." : undefined
+            }
             levels={levels}
             languages={languages}
             onCourseImageUpload={handleCourseImageUpload}
