@@ -53,7 +53,10 @@ const Navbar = ({
 
   const roleLinks = useMemo(() => {
     if (user?.role === UserRole.ADMIN) {
-      return [{ label: "Admin dashboard", href: "/admin" }];
+      return [
+        { label: "Admin dashboard", href: "/admin" },
+        { label: "Review courses", href: "/admin/courses" },
+      ];
     }
     if (user?.role === UserRole.INSTRUCTOR) {
       return [
@@ -75,7 +78,7 @@ const Navbar = ({
       initial={{ y: -100 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.5 }}
-      className={`${isDashboardRoute ? "sticky" : "fixed"} top-0 left-0 right-0 z-50 border-b border-border bg-background/90 backdrop-blur-md`}
+      className={`${isDashboardRoute ? "sticky" : "fixed"} top-0 left-0 right-0 z-50 border-b border-border bg-background/10 backdrop-blur-md`}
     >
       <div className="px-4 mx-auto">
         <div className="flex h-16 items-center justify-between">

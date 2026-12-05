@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowLeft,
   BookOpen,
@@ -9,24 +10,20 @@ import {
   CheckCircle2,
   Clock3,
   GraduationCap,
-  Layers3,
   LoaderCircle,
-  Search,
   ShieldCheck,
   Sparkles,
-  Users,
-  Video,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
 import { approveCourseMutateFn, getCourseReviewQueueQueryFn } from "@/apis/course-api";
+import { DataTable } from "@/components/common/data-table/data-table";
+import { DataTableColumnHeader } from "@/components/common/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 
 type ReviewLecture = { id: string; title: string; type: string; video?: { duration: number | null; status: string } | null };
 type ReviewSection = { id: string; title: string; lectures: ReviewLecture[] };
@@ -55,7 +52,6 @@ const formatDuration = (seconds: number) => {
 };
 
 export default function AdminCourseReviewPage() {
-  const [search, setSearch] = useState("");
   const [selectedCourse, setSelectedCourse] = useState<ReviewCourse | null>(null);
   const queryClient = useQueryClient();
   const { data, isPending, isError, refetch } = useQuery<ReviewQueue>({
@@ -75,14 +71,85 @@ export default function AdminCourseReviewPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Approval failed."),
   });
 
-  const courses = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return (data?.courses ?? []).filter((course) =>
-      `${course.title} ${course.instructor.user.name} ${course.category.name}`
-        .toLowerCase()
-        .includes(normalizedSearch),
-    );
-  }, [data?.courses, search]);
+  const courses = data?.courses ?? [];
+
+  const columns = useMemo<ColumnDef<ReviewCourse>[]>(
+    () => [
+      {
+        accessorFn: (course) => `${course.title} ${course.instructor.user.name}`,
+        id: "title",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title="Course" />
+        ),
+        cell: ({ row }) => {
+          const course = row.original;
+          return (
+            <button
+              type="button"
+              onClick={() => setSelectedCourse(course)}
+              className="flex min-w-52 items-center gap-3 text-left"
+            >
+              <span className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
+                {course.thumbnail ? (
+                  <Image src={course.thumbnail} alt="" fill sizes="64px" className="object-cover" />
+                ) : (
+                  <span className="flex h-full items-center justify-center"><BookOpen className="h-4 w-4 text-muted-foreground" /></span>
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block max-w-56 truncate font-medium text-foreground">{course.title}</span>
+                <span className="block max-w-56 truncate text-xs text-muted-foreground">{course.instructor.user.name}</span>
+              </span>
+            </button>
+          );
+        },
+      },
+      {
+        accessorFn: (course) => course.category.name,
+        id: "category",
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
+      },
+      {
+        accessorKey: "level",
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Level" />,
+      },
+      {
+        accessorKey: "price",
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Price" />,
+        cell: ({ row }) => new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(row.original.price),
+      },
+      {
+        id: "curriculum",
+        accessorFn: (course) => course.sections.reduce((sum, section) => sum + section.lectures.length, 0),
+        header: "Curriculum",
+        cell: ({ row }) => {
+          const course = row.original;
+          const lectureCount = course.sections.reduce((sum, section) => sum + section.lectures.length, 0);
+          return <span className="whitespace-nowrap text-muted-foreground">{course.sections.length} sections · {lectureCount} lectures</span>;
+        },
+      },
+      {
+        accessorKey: "updatedAt",
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Submitted" />,
+        cell: ({ row }) => new Date(row.original.updatedAt).toLocaleDateString(),
+      },
+      {
+        id: "actions",
+        enableSorting: false,
+        header: "",
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSelectedCourse(row.original)}>Review</Button>
+            <Button size="sm" onClick={() => approveMutation.mutate(row.original.id)} disabled={approveMutation.isPending}>
+              {approveMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              <span className="sr-only">Approve {row.original.title}</span>
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [approveMutation.isPending, approveMutation.mutate],
+  );
 
   return (
     <main className="min-h-screen bg-muted/30">
@@ -124,31 +191,27 @@ export default function AdminCourseReviewPage() {
         <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b p-5 sm:px-6">
             <div><h2 className="text-lg font-semibold">Submission queue</h2><p className="mt-1 text-sm text-muted-foreground">{data?.stats.pending ?? 0} course{data?.stats.pending === 1 ? "" : "s"} waiting for a decision</p></div>
-            <div className="relative w-full sm:w-72"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search courses or instructors" className="rounded-xl pl-9" /></div>
           </div>
 
-          <div className="divide-y">
-            {isPending && Array.from({ length: 3 }).map((_, index) => <div key={index} className="flex gap-4 p-5"><Skeleton className="h-24 w-40 rounded-xl" /><div className="flex-1 space-y-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-4 w-1/3" /><Skeleton className="h-4 w-2/3" /></div></div>)}
-            {isError && <div className="p-10 text-center"><p className="font-medium">Could not load the review queue.</p><p className="mt-1 text-sm text-muted-foreground">Check your admin access and try again.</p><Button variant="outline" className="mt-4" onClick={() => void refetch()}>Try again</Button></div>}
-            {!isPending && !isError && courses.length === 0 && <div className="px-6 py-16 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><CheckCircle2 className="h-7 w-7" /></div><h3 className="text-lg font-semibold">{search ? "No matching submissions" : "Review queue is clear"}</h3><p className="mt-1 text-sm text-muted-foreground">{search ? "Try a different course or instructor name." : "New instructor submissions will appear here."}</p></div>}
-            {!isPending && courses.map((course) => {
-              const lectureCount = course.sections.reduce((sum, section) => sum + section.lectures.length, 0);
-              return (
-                <article key={course.id} className="grid gap-5 p-5 transition-colors hover:bg-muted/30 sm:grid-cols-[180px_1fr_auto] sm:items-center sm:px-6">
-                  <button type="button" onClick={() => setSelectedCourse(course)} className="relative aspect-video overflow-hidden rounded-xl bg-muted text-left">
-                    {course.thumbnail ? <Image src={course.thumbnail} alt="" fill sizes="180px" className="object-cover" /> : <div className="flex h-full items-center justify-center text-muted-foreground"><BookOpen className="h-8 w-8" /></div>}
-                  </button>
-                  <div className="min-w-0">
-                    <div className="mb-2 flex flex-wrap items-center gap-2"><Badge variant="secondary">{course.category.name}</Badge><Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"><Clock3 className="mr-1 h-3 w-3" /> In review</Badge></div>
-                    <button type="button" onClick={() => setSelectedCourse(course)} className="text-left"><h3 className="line-clamp-1 text-lg font-semibold hover:text-primary">{course.title}</h3></button>
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{course.subtitle || course.description}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />{course.instructor.user.name}</span><span className="inline-flex items-center gap-1.5"><Layers3 className="h-3.5 w-3.5" />{course.sections.length} sections</span><span className="inline-flex items-center gap-1.5"><Video className="h-3.5 w-3.5" />{lectureCount} lectures</span><span className="font-medium text-foreground">{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(course.price)}</span></div>
-                  </div>
-                  <div className="flex items-center gap-2 sm:flex-col sm:items-stretch"><Button variant="outline" onClick={() => setSelectedCourse(course)} className="rounded-xl">Review details</Button><Button onClick={() => approveMutation.mutate(course.id)} disabled={approveMutation.isPending} className="rounded-xl"><Check className="mr-2 h-4 w-4" />Approve</Button></div>
-                </article>
-              );
-            })}
-          </div>
+          {isError ? (
+            <div className="p-10 text-center">
+              <p className="font-medium">Could not load the review queue.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Check your admin access and try again.</p>
+              <Button variant="outline" className="mt-4" onClick={() => void refetch()}>Try again</Button>
+            </div>
+          ) : (
+            <div className="p-4">
+              <DataTable
+                columns={columns}
+                data={courses}
+                isLoading={isPending}
+                searchPlaceholder="Search courses, instructors, or categories..."
+                showColumnVisibility
+                pagination
+                tableViewportOffset={460}
+              />
+            </div>
+          )}
         </section>
       </div>
 

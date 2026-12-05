@@ -109,7 +109,10 @@ export async function proxy(req: NextRequest) {
 
   if (isProtected(pathname)) {
     if (!token) {
-      const redirectUrl = new URL(LOGIN_ROUTE, req.url);
+      const loginRoute = pathname.startsWith("/admin")
+        ? "/admin-login"
+        : LOGIN_ROUTE;
+      const redirectUrl = new URL(loginRoute, req.url);
       redirectUrl.searchParams.set("redir", pathname);
       return NextResponse.redirect(redirectUrl);
     }
@@ -126,7 +129,10 @@ export async function proxy(req: NextRequest) {
 
       return NextResponse.next();
     } catch {
-      const redirectUrl = new URL(LOGIN_ROUTE, req.url);
+      const loginRoute = pathname.startsWith("/admin")
+        ? "/admin-login"
+        : LOGIN_ROUTE;
+      const redirectUrl = new URL(loginRoute, req.url);
       redirectUrl.searchParams.set("redir", pathname);
 
       const res = NextResponse.redirect(redirectUrl);

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/common/data-table/data-table";
+import { DataTableRowActions } from "@/components/common/data-table/data-table-row-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -23,20 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   BookOpen,
   Users,
   Shield,
@@ -46,19 +34,13 @@ import {
   XCircle,
   Clock,
   Eye,
-  MoreVertical,
-  Search,
   BarChart3,
   Flag,
   MessageSquare,
   DollarSign,
   FileText,
-  ArrowLeft,
   RefreshCw,
-  ClipboardCheck,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -68,6 +50,30 @@ const containerVariants = {
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
+
+const getReviewBadge = (status: string | null) => {
+  switch (status) {
+    case "approved":
+      return <Badge className="border-green-500/20 bg-green-500/10 text-green-600">Approved</Badge>;
+    case "rejected":
+      return <Badge variant="destructive">Rejected</Badge>;
+    case "needs_changes":
+      return <Badge className="border-yellow-500/20 bg-yellow-500/10 text-yellow-700">Needs Changes</Badge>;
+    default:
+      return <Badge variant="secondary">Pending Review</Badge>;
+  }
+};
+
+const getReportBadge = (status: string) => {
+  switch (status) {
+    case "resolved":
+      return <Badge className="border-green-500/20 bg-green-500/10 text-green-600">Resolved</Badge>;
+    case "dismissed":
+      return <Badge variant="secondary">Dismissed</Badge>;
+    default:
+      return <Badge className="border-yellow-500/20 bg-yellow-500/10 text-yellow-700">Pending</Badge>;
+  }
 };
 
 interface CourseWithSections {
@@ -104,13 +110,11 @@ interface ContentReport {
 }
 
 const AdminDashboard = () => {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview");
 
   // Course review state
   const [courses, setCourses] = useState<CourseWithSections[]>([]);
   const [courseFilter, setCourseFilter] = useState("all");
-  const [courseSearch, setCourseSearch] = useState("");
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] =
     useState<CourseWithSections | null>(null);
@@ -132,8 +136,13 @@ const AdminDashboard = () => {
   );
   const [resolveNotes, setResolveNotes] = useState("");
 
-  const filteredCourses = courses.filter((c) =>
-    c.title.toLowerCase().includes(courseSearch.toLowerCase()),
+  const filteredCourses = useMemo(
+    () => courses.filter((course) => courseFilter === "all" || course.review_status === courseFilter),
+    [courses, courseFilter],
+  );
+  const filteredReports = useMemo(
+    () => reports.filter((report) => reportFilter === "all" || report.status === reportFilter),
+    [reports, reportFilter],
   );
 
   const pendingCourses = courses.filter(
@@ -148,45 +157,78 @@ const AdminDashboard = () => {
     0,
   );
 
-  const getReviewBadge = (status: string | null) => {
-    switch (status) {
-      case "approved":
-        return (
-          <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
-            Approved
-          </Badge>
-        );
-      case "rejected":
-        return <Badge variant="destructive">Rejected</Badge>;
-      case "needs_changes":
-        return (
-          <Badge className="bg-yellow-500/10 text-yellow-700 border-yellow-500/20">
-            Needs Changes
-          </Badge>
-        );
-      default:
-        return <Badge variant="secondary">Pending Review</Badge>;
-    }
-  };
+  const courseColumns = useMemo<ColumnDef<CourseWithSections>[]>(
+    () => [
+      {
+        accessorKey: "title",
+        header: "Course",
+        cell: ({ row }) => {
+          const course = row.original;
+          return (
+            <div className="flex min-w-52 items-center gap-3">
+              {course.course_image_url ? (
+                <img src={course.course_image_url} alt="" className="h-9 w-14 shrink-0 rounded object-cover" />
+              ) : (
+                <div className="flex h-9 w-14 shrink-0 items-center justify-center rounded bg-muted"><BookOpen className="h-4 w-4 text-muted-foreground" /></div>
+              )}
+              <div className="min-w-0">
+                <p className="max-w-56 truncate font-medium text-foreground">{course.title}</p>
+                <p className="max-w-56 truncate text-xs text-muted-foreground">{course.subtitle || "Course submission"}</p>
+              </div>
+            </div>
+          );
+        },
+      },
+      { accessorKey: "category", header: "Category", cell: ({ row }) => row.original.category || "—" },
+      { accessorKey: "level", header: "Level", cell: ({ row }) => row.original.level || "—" },
+      { accessorKey: "price", header: "Price", cell: ({ row }) => row.original.price ? `$${row.original.price}` : "Free" },
+      {
+        id: "content",
+        accessorFn: (course) => course.sections.reduce((total, section) => total + section.lectures.length, 0),
+        header: "Content",
+        cell: ({ row }) => `${row.original.sections.length} sections · ${row.original.sections.reduce((total, section) => total + section.lectures.length, 0)} lectures`,
+      },
+      { accessorKey: "review_status", header: "Review status", cell: ({ row }) => getReviewBadge(row.original.review_status) },
+      { accessorKey: "created_at", header: "Submitted", cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString() },
+      {
+        id: "actions",
+        enableSorting: false,
+        header: "",
+        cell: ({ row }) => (
+          <DataTableRowActions
+            row={row.original}
+            actions={[
+              { label: "Review course", onClick: (course) => { setSelectedCourse(course); setReviewDialogOpen(true); } },
+              { label: "Quick approve", onClick: (course) => { setSelectedCourse(course); setReviewAction("approved"); setReviewDialogOpen(true); } },
+              { label: "Reject", onClick: (course) => { setSelectedCourse(course); setReviewAction("rejected"); setReviewDialogOpen(true); } },
+            ]}
+          />
+        ),
+      },
+    ],
+    [],
+  );
 
-  const getReportBadge = (status: string) => {
-    switch (status) {
-      case "resolved":
-        return (
-          <Badge className="bg-green-500/10 text-green-600 border-green-500/20">
-            Resolved
-          </Badge>
-        );
-      case "dismissed":
-        return <Badge variant="secondary">Dismissed</Badge>;
-      default:
-        return (
-          <Badge className="bg-yellow-500/10 text-yellow-700 border-yellow-500/20">
-            Pending
-          </Badge>
-        );
-    }
-  };
+  const reportColumns = useMemo<ColumnDef<ContentReport>[]>(
+    () => [
+      { accessorKey: "reason", header: "Reason", cell: ({ row }) => <span className="font-medium">{row.original.reason}</span> },
+      { accessorKey: "description", header: "Description", cell: ({ row }) => <span className="block max-w-72 truncate text-muted-foreground">{row.original.description || "—"}</span> },
+      { accessorKey: "status", header: "Status", cell: ({ row }) => getReportBadge(row.original.status) },
+      { accessorKey: "created_at", header: "Date", cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString() },
+      {
+        id: "actions",
+        enableSorting: false,
+        header: "",
+        cell: ({ row }) => row.original.status === "pending" ? (
+          <DataTableRowActions
+            row={row.original}
+            actions={[{ label: "Review report", onClick: (report) => { setSelectedReport(report); setResolveDialogOpen(true); } }]}
+          />
+        ) : null,
+      },
+    ],
+    [],
+  );
 
   //   if (loading || authLoading) {
   //     return (
@@ -198,53 +240,16 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => router.push("/")}
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-primary" />
-                  <h1 className="text-2xl font-bold text-foreground">
-                    Admin Dashboard
-                  </h1>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Manage courses, users, and platform content
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" asChild>
-                <Link href="/admin/courses">
-                  <ClipboardCheck className="mr-2 h-4 w-4" />
-                  Review courses
-                </Link>
-              </Button>
-              {pendingCourses > 0 && (
-                <Badge variant="destructive" className="px-3 py-1">
-                  {pendingCourses} pending reviews
-                </Badge>
-              )}
-              {pendingReports > 0 && (
-                <Badge className="bg-yellow-500/10 text-yellow-700 border-yellow-500/20 px-3 py-1">
-                  {pendingReports} open reports
-                </Badge>
-              )}
-            </div>
+      <main className="container mx-auto px-4 py-8">
+        <div className="mb-8 flex items-center gap-3">
+          <Shield className="h-6 w-6 text-primary" />
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
+            <p className="text-sm text-muted-foreground">
+              Manage courses, users, and platform content
+            </p>
           </div>
         </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-4 mb-8">
             <TabsTrigger value="overview" className="flex items-center gap-2">
@@ -491,17 +496,8 @@ const AdminDashboard = () => {
             >
               <motion.div
                 variants={itemVariants}
-                className="flex flex-col sm:flex-row gap-4"
+                className="flex flex-col gap-4 sm:flex-row sm:items-center"
               >
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search courses..."
-                    value={courseSearch}
-                    onChange={(e) => setCourseSearch(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
                 <Select value={courseFilter} onValueChange={setCourseFilter}>
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Filter by status" />
@@ -520,136 +516,15 @@ const AdminDashboard = () => {
                 </Button>
               </motion.div>
 
-              <motion.div variants={itemVariants}>
-                <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Course</TableHead>
-                          <TableHead>Category</TableHead>
-                          <TableHead>Level</TableHead>
-                          <TableHead>Price</TableHead>
-                          <TableHead>Content</TableHead>
-                          <TableHead>Review Status</TableHead>
-                          <TableHead>Submitted</TableHead>
-                          <TableHead className="w-[60px]"></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredCourses.length === 0 ? (
-                          <TableRow>
-                            <TableCell
-                              colSpan={8}
-                              className="text-center py-12 text-muted-foreground"
-                            >
-                              No courses found
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          filteredCourses.map((course) => (
-                            <TableRow key={course.id} className="group">
-                              <TableCell>
-                                <div className="flex items-center gap-3">
-                                  {course.course_image_url ? (
-                                    <img
-                                      src={course.course_image_url}
-                                      alt=""
-                                      className="w-12 h-8 rounded object-cover"
-                                    />
-                                  ) : (
-                                    <div className="w-12 h-8 rounded bg-muted flex items-center justify-center">
-                                      <BookOpen className="h-3 w-3 text-muted-foreground" />
-                                    </div>
-                                  )}
-                                  <div>
-                                    <p className="font-medium text-foreground text-sm">
-                                      {course.title}
-                                    </p>
-                                    {course.subtitle && (
-                                      <p className="text-xs text-muted-foreground truncate max-w-[200px]">
-                                        {course.subtitle}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {course.category || "—"}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {course.level || "—"}
-                              </TableCell>
-                              <TableCell className="text-sm font-medium">
-                                {course.price ? `$${course.price}` : "Free"}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {course.sections.length}s ·{" "}
-                                {course.sections.reduce(
-                                  (s, sec) => s + sec.lectures.length,
-                                  0,
-                                )}
-                                l
-                              </TableCell>
-                              <TableCell>
-                                {getReviewBadge(course.review_status)}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {new Date(
-                                  course.created_at,
-                                ).toLocaleDateString()}
-                              </TableCell>
-                              <TableCell>
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
-                                    >
-                                      <MoreVertical className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        setSelectedCourse(course);
-                                        setReviewDialogOpen(true);
-                                      }}
-                                    >
-                                      <Eye className="mr-2 h-4 w-4" /> Review
-                                      Course
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        setSelectedCourse(course);
-                                        setReviewAction("approved");
-                                        setReviewDialogOpen(true);
-                                      }}
-                                    >
-                                      <CheckCircle className="mr-2 h-4 w-4 text-green-500" />{" "}
-                                      Quick Approve
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        setSelectedCourse(course);
-                                        setReviewAction("rejected");
-                                        setReviewDialogOpen(true);
-                                      }}
-                                    >
-                                      <XCircle className="mr-2 h-4 w-4 text-destructive" />{" "}
-                                      Reject
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
+                            <motion.div variants={itemVariants}>
+                <DataTable
+                  columns={courseColumns}
+                  data={filteredCourses}
+                  searchPlaceholder="Search courses, categories, or status..."
+                  showColumnVisibility
+                  pagination
+                  tableViewportOffset={440}
+                />
               </motion.div>
             </motion.div>
           </TabsContent>
@@ -748,69 +623,15 @@ const AdminDashboard = () => {
                 </Button>
               </motion.div>
 
-              <motion.div variants={itemVariants}>
-                <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Reason</TableHead>
-                          <TableHead>Description</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Date</TableHead>
-                          <TableHead className="w-[60px]"></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {reports.length === 0 ? (
-                          <TableRow>
-                            <TableCell
-                              colSpan={5}
-                              className="text-center py-12 text-muted-foreground"
-                            >
-                              <Flag className="h-8 w-8 mx-auto mb-2 text-muted-foreground/30" />
-                              No reports found
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          reports.map((report) => (
-                            <TableRow key={report.id}>
-                              <TableCell className="font-medium">
-                                {report.reason}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground max-w-[300px] truncate">
-                                {report.description || "—"}
-                              </TableCell>
-                              <TableCell>
-                                {getReportBadge(report.status)}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {new Date(
-                                  report.created_at,
-                                ).toLocaleDateString()}
-                              </TableCell>
-                              <TableCell>
-                                {report.status === "pending" && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() => {
-                                      setSelectedReport(report);
-                                      setResolveDialogOpen(true);
-                                    }}
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
+                            <motion.div variants={itemVariants}>
+                <DataTable
+                  columns={reportColumns}
+                  data={filteredReports}
+                  searchPlaceholder="Search reports..."
+                  showColumnVisibility
+                  pagination
+                  tableViewportOffset={440}
+                />
               </motion.div>
             </motion.div>
           </TabsContent>

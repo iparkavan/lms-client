@@ -11,7 +11,7 @@ export const PROTECTED_ROUTES = ["/orders", "/admin", "/instructor"];
 
 export const PUBLIC_PATHS = ["/", "/courses", "/passwordless-auth"];
 
-export const AUTH_ROUTES = ["/passwordless-auth"];
+export const AUTH_ROUTES = ["/passwordless-auth", "/admin-login"];
 
 export const RootRoute = "/";
 
