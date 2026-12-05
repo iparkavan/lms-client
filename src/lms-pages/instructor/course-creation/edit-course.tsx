@@ -56,6 +56,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCourseByIdQueryFn,
   saveFullCourseMutateFn,
+  submitCourseForReviewMutateFn,
 } from "@/apis/course-api";
 import {
   LectureContent,
@@ -1416,7 +1417,63 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
   const isFullCoursePending =
     isAutoSaveUpdateCoursePending ||
     isAutoSaveSectionPending ||
-    isAutoSaveLecturePending;
+    isAutoSaveLecturePending ||
+    isCreateSectionPending ||
+    isDeleteSectionPending ||
+    isCreateLecturePending ||
+    isDeleteLecturePending;
+
+  const {
+    mutateAsync: submitCourseForReview,
+    isPending: isSubmittingForReview,
+  } = useMutation({ mutationFn: submitCourseForReviewMutateFn });
+
+  const handleSubmitForReview = async () => {
+    if (isFullCoursePending || isSavePending || isSubmittingForReview) return;
+
+    const isValid = await form.trigger();
+    if (!isValid) {
+      toast.error("Complete the required course details before submitting.");
+      return;
+    }
+
+    try {
+      await autoSaveUpdateCourseMutate({ courseId, data: form.getValues() });
+      await Promise.all(
+        sections.flatMap((section) => [
+          updateSectionMutate({
+            sectionId: section.id,
+            data: {
+              title: section.title,
+              objective: section.objective,
+              order: section.order,
+            },
+          }),
+          ...section.lectures.map((lecture) =>
+            updateLectureMutate({
+              lectureId: lecture.id,
+              data: {
+                title: lecture.title,
+                type: lecture.type,
+                order: lecture.order,
+                content: lecture.content,
+              },
+            }),
+          ),
+        ]),
+      );
+      await submitCourseForReview(courseId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["get-course-by-id", courseId] }),
+        queryClient.invalidateQueries({ queryKey: ["instructor-courses"] }),
+      ]);
+      toast.success("Course submitted for admin review.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not submit this course for review.",
+      );
+    }
+  };
 
   // ─── Section renderer ─────────────────────────────────────────────────────
 
@@ -1519,7 +1576,9 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
                         {watchedTitle || "Untitled Course"}
                       </h1>
                       <Badge variant="secondary" className="mt-1">
-                        Draft
+                        {(courseData?.course?.status ?? "DRAFT")
+                          .toLowerCase()
+                          .replaceAll("_", " ")}
                       </Badge>
                     </div>
                   </div>
@@ -1546,8 +1605,21 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
                     <Button
                       type="button"
                       className="bg-gradient-primary hover:opacity-90"
+                      onClick={handleSubmitForReview}
+                      disabled={
+                        isFullCoursePending ||
+                        isSavePending ||
+                        isSubmittingForReview ||
+                        courseData?.course?.status === "PENDING_REVIEW"
+                      }
                     >
-                      Submit for Review
+                      {isSubmittingForReview ? (
+                        <><Loader className="mr-2 h-4 w-4 animate-spin" />Submitting...</>
+                      ) : courseData?.course?.status === "PENDING_REVIEW" ? (
+                        "Awaiting review"
+                      ) : (
+                        "Submit for review"
+                      )}
                     </Button>
                   </div>
                 </div>

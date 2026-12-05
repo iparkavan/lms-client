@@ -55,8 +55,10 @@ import {
   FileText,
   ArrowLeft,
   RefreshCw,
+  ClipboardCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -221,6 +223,12 @@ const AdminDashboard = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button variant="outline" asChild>
+                <Link href="/admin/courses">
+                  <ClipboardCheck className="mr-2 h-4 w-4" />
+                  Review courses
+                </Link>
+              </Button>
               {pendingCourses > 0 && (
                 <Badge variant="destructive" className="px-3 py-1">
                   {pendingCourses} pending reviews

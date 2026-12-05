@@ -399,14 +399,14 @@ export default function VideoPlayer({ course }: VideoPlayerProps) {
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3 pt-14 text-white sm:px-6"
+                className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/50 to-transparent px-4 pb-3 pt-14 text-white sm:px-6"
               >
                 <Slider
                   value={[currentTime]}
                   max={duration || 1}
                   step={0.1}
                   onValueChange={seek}
-                  className="mb-2 cursor-pointer [&_[data-slot=slider-range]]:bg-primary [&_[data-slot=slider-thumb]]:border-primary"
+                  className="mb-2 cursor-pointer **:data-[slot=slider-range]:bg-primary **:data-[slot=slider-thumb]:border-primary"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1 sm:gap-2">

@@ -336,10 +336,14 @@ const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                             ) : (
                               <div>No image</div>
                             )}
-                            {course.status === "draft" && (
+                            {!["APPROVED", "PUBLISHED"].includes(
+                              (course.status || "DRAFT").toUpperCase(),
+                            ) && (
                               <div className="absolute inset-0 bg-background/80 flex items-center justify-center">
                                 <span className="text-xs font-medium text-muted-foreground">
-                                  Draft
+                                  {(course.status || "DRAFT")
+                                    .toLowerCase()
+                                    .replaceAll("_", " ")}
                                 </span>
                               </div>
                             )}
@@ -370,17 +374,23 @@ const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                               <div className="flex items-center gap-2">
                                 <Badge
                                   variant={
-                                    course.status === "published"
+                                    ["APPROVED", "PUBLISHED"].includes(
+                                      (course.status || "").toUpperCase(),
+                                    )
                                       ? "default"
                                       : "secondary"
                                   }
                                   className={
-                                    course.status === "published"
+                                    ["APPROVED", "PUBLISHED"].includes(
+                                      (course.status || "").toUpperCase(),
+                                    )
                                       ? "bg-green-500/10 text-green-600 border-green-500/20"
                                       : ""
                                   }
                                 >
-                                  {course.status}
+                                  {(course.status || "DRAFT")
+                                    .toLowerCase()
+                                    .replaceAll("_", " ")}
                                 </Badge>
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>

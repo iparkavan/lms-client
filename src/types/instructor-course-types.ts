@@ -21,7 +21,14 @@ export interface Course {
   metaImage: string | null;
   metaSchema: string | null;
   originalPrice: number;
-  status: "DRAFT" | "PUBLISHED";
+  status:
+    | "DRAFT"
+    | "PENDING_REVIEW"
+    | "APPROVED"
+    | "REJECTED"
+    | "PUBLISHED"
+    | "UNPUBLISHED"
+    | "ARCHIVED";
   promoVideo: string | null;
   sections: SectionResponse[];
 }
