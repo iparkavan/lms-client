@@ -39,3 +39,18 @@ export const getCurrentUserQueryFn = async (): Promise<{
   const res = await axiosClient.get(`/user/me`);
   return res.data;
 };
+
+export const getGoogleConfigQueryFn = async (): Promise<{
+  clientId: string | null;
+}> => {
+  const res = await axiosClient.get(`/auth/google/config`);
+  return res.data;
+};
+
+export const googleOneTapMutationFn = async (data: {
+  credential: string;
+  mode?: "STUDENT" | "INSTRUCTOR";
+}): Promise<LoginResponseType> => {
+  const res = await axiosClient.post(`/auth/google/one-tap`, data);
+  return res.data;
+};

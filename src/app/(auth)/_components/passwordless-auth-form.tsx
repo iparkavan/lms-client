@@ -15,7 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { LOGIN_ROUTE, SIGNUP_ROUTE } from "@/utils/routes";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Form,
   FormControl,
@@ -44,13 +44,37 @@ export function PasswordLessAuthForm({
 
   const action = searchParams.get("action");
   const mode = searchParams.get("mode");
+  const redir = searchParams.get("redir");
+  const authErrorCode = searchParams.get("error");
 
   const isSignup = action === "signup";
 
+  const googleErrorMessages: Record<string, string> = {
+    google_access_denied: "Google sign-in was cancelled. Please try again.",
+    google_session_expired:
+      "Your Google sign-in session expired. Please try again.",
+    google_no_email:
+      "Your Google account does not have an email address available.",
+    google_unverified_email:
+      "Please verify your Google account email before signing in.",
+    google_auth_failed:
+      "Google authentication failed. Please try again.",
+  };
+
+  const initialGoogleError = authErrorCode
+    ? googleErrorMessages[authErrorCode] ||
+      "Unable to complete Google sign-in. Please try again."
+    : "";
+
   const [isOtpStep, setIsOtpStep] = useState<boolean>(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialGoogleError);
+
+  useEffect(() => {
+    setError(initialGoogleError);
+  }, [initialGoogleError]);
 
   const {
     mutate: loignSendOtpMutate,
@@ -68,10 +92,45 @@ export function PasswordLessAuthForm({
     },
   });
 
-  const isPending = isLoginPending || isSignupPending;
+  const isPending = isLoginPending || isSignupPending || isGoogleLoading;
+
+  const safeRedir =
+    redir && redir.startsWith("/") && !redir.startsWith("//") ? redir : null;
+
+  const toggleAuthHref = (() => {
+    const base = isSignup
+      ? LOGIN_ROUTE
+      : `${SIGNUP_ROUTE}&mode=${mode === UserRole.INSTRUCTOR ? UserRole.INSTRUCTOR : UserRole.STUDENT}`;
+    return safeRedir
+      ? `${base}&redir=${encodeURIComponent(safeRedir)}`
+      : base;
+  })();
+
+  const handleGoogleLogin = () => {
+    if (isPending) return;
+    setError("");
+    setIsGoogleLoading(true);
+
+    const apiBaseUrl = (
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+    ).replace(/\/+$/, "");
+
+    const intent =
+      mode === UserRole.INSTRUCTOR ? UserRole.INSTRUCTOR : UserRole.STUDENT;
+
+    const googleAuthUrl = new URL(`${apiBaseUrl}/auth/google`);
+    googleAuthUrl.searchParams.set("mode", intent);
+    googleAuthUrl.searchParams.set("origin", window.location.origin);
+    if (safeRedir) {
+      googleAuthUrl.searchParams.set("redir", safeRedir);
+    }
+
+    window.location.href = googleAuthUrl.toString();
+  };
 
   const onSubmit = (data: UserAuthSchemaType) => {
     if (isPending) return;
+    setError("");
 
     if (action === "signup") {
       signupSendOtpMutate(
@@ -124,7 +183,7 @@ export function PasswordLessAuthForm({
           <CardHeader className="text-center">
             <CardTitle className="text-xl">
               {mode === UserRole.INSTRUCTOR
-                ? "Become a Learnigy Instructor"
+                ? "Become a Learnify Instructor"
                 : isSignup
                   ? "Create your account"
                   : "Login to your account"}
@@ -203,11 +262,7 @@ export function PasswordLessAuthForm({
                       ? "Already have an account?"
                       : "Create a new account"}{" "}
                     <Link
-                      href={
-                        isSignup
-                          ? LOGIN_ROUTE
-                          : `${SIGNUP_ROUTE}&mode=${UserRole.STUDENT}`
-                      }
+                      href={toggleAuthHref}
                       className="text-primary"
                     >
                       {isSignup ? "Login" : "Signup"}
@@ -258,17 +313,20 @@ export function PasswordLessAuthForm({
                   variant="outline"
                   className="hover:text-white"
                   type="button"
-                  onClick={() => {
-                    const intent =
-                      mode === UserRole.INSTRUCTOR
-                        ? UserRole.INSTRUCTOR
-                        : UserRole.STUDENT;
-
-                    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/auth/google?mode=${intent}`;
-                  }}
+                  disabled={isPending}
+                  onClick={handleGoogleLogin}
                 >
-                  {/* Your existing Google SVG */}
-                  Login with Google
+                  {isGoogleLoading ? (
+                    <Loader className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                      <path
+                        d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  )}
+                  {isGoogleLoading ? "Redirecting to Google..." : "Continue with Google"}
                 </Button>
                 {/* <Button
                     variant="outline"

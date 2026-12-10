@@ -116,7 +116,12 @@ const StudentprofileSetupForm = () => {
         onSuccess: (data) => {
           updateStudentProfile(data.studentProfile);
           toast.success("Profile setup completed!");
-          router.push("/");
+          const redir = new URLSearchParams(window.location.search).get("redir");
+          const safeRedir =
+            redir && redir.startsWith("/") && !redir.startsWith("//")
+              ? redir
+              : "/";
+          router.push(safeRedir);
         },
       });
     } catch (error) {

@@ -1,8 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { isAxiosError } from "axios";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
+import { toast } from "sonner";
+import {
+  getAdminCoursesQueryFn,
+  reviewAdminCourseMutateFn,
+  type AdminCourseItem,
+  type AdminCourseStatus,
+} from "@/apis/admin-course-api";
 import { DataTable } from "@/components/common/data-table/data-table";
 import { DataTableRowActions } from "@/components/common/data-table/data-table-row-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,15 +39,11 @@ import {
   Users,
   Shield,
   AlertTriangle,
-  TrendingUp,
   CheckCircle,
   XCircle,
-  Clock,
   Eye,
   BarChart3,
   Flag,
-  MessageSquare,
-  DollarSign,
   FileText,
   RefreshCw,
 } from "lucide-react";
@@ -52,51 +58,50 @@ const itemVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
 };
 
-const getReviewBadge = (status: string | null) => {
+const getCourseStatusBadge = (status: AdminCourseStatus) => {
   switch (status) {
-    case "approved":
-      return <Badge className="border-green-500/20 bg-green-500/10 text-green-600">Approved</Badge>;
-    case "rejected":
+    case "APPROVED":
+    case "PUBLISHED":
+      return (
+        <Badge className="border-green-500/20 bg-green-500/10 text-green-600">
+          {status === "APPROVED" ? "Approved" : "Published"}
+        </Badge>
+      );
+    case "REJECTED":
       return <Badge variant="destructive">Rejected</Badge>;
-    case "needs_changes":
-      return <Badge className="border-yellow-500/20 bg-yellow-500/10 text-yellow-700">Needs Changes</Badge>;
+    case "PENDING_REVIEW":
+      return (
+        <Badge className="border-amber-500/20 bg-amber-500/10 text-amber-600">
+          Pending Review
+        </Badge>
+      );
     default:
-      return <Badge variant="secondary">Pending Review</Badge>;
+      return (
+        <Badge variant="secondary">
+          {status.toLowerCase().replaceAll("_", " ")}
+        </Badge>
+      );
   }
 };
 
 const getReportBadge = (status: string) => {
   switch (status) {
     case "resolved":
-      return <Badge className="border-green-500/20 bg-green-500/10 text-green-600">Resolved</Badge>;
+      return (
+        <Badge className="border-green-500/20 bg-green-500/10 text-green-600">
+          Resolved
+        </Badge>
+      );
     case "dismissed":
       return <Badge variant="secondary">Dismissed</Badge>;
     default:
-      return <Badge className="border-yellow-500/20 bg-yellow-500/10 text-yellow-700">Pending</Badge>;
+      return (
+        <Badge className="border-yellow-500/20 bg-yellow-500/10 text-yellow-700">
+          Pending
+        </Badge>
+      );
   }
 };
-
-interface CourseWithSections {
-  id: string;
-  title: string;
-  subtitle: string | null;
-  description: string | null;
-  category: string | null;
-  level: string | null;
-  price: number | null;
-  status: string | null;
-  review_status: string | null;
-  review_notes: string | null;
-  reviewed_at: string | null;
-  user_id: string;
-  course_image_url: string | null;
-  created_at: string;
-  sections: {
-    id: string;
-    title: string;
-    lectures: { id: string; title: string; type: string }[];
-  }[];
-}
 
 interface ContentReport {
   id: string;
@@ -109,23 +114,39 @@ interface ContentReport {
   created_at: string;
 }
 
+const formatPrice = (price: number) =>
+  price > 0
+    ? new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0,
+      }).format(price)
+    : "Free";
+
+const getApiErrorMessage = (error: unknown, fallback: string) => {
+  if (isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message || fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("overview");
+  const queryClient = useQueryClient();
 
   // Course review state
-  const [courses, setCourses] = useState<CourseWithSections[]>([]);
-  const [courseFilter, setCourseFilter] = useState("all");
+  const [courseFilter, setCourseFilter] = useState<string>("all");
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
-  const [selectedCourse, setSelectedCourse] =
-    useState<CourseWithSections | null>(null);
-  const [reviewAction, setReviewAction] = useState<
-    "approved" | "rejected" | "needs_changes"
-  >("approved");
+  const [selectedCourse, setSelectedCourse] = useState<AdminCourseItem | null>(
+    null,
+  );
+  const [reviewAction, setReviewAction] = useState<"APPROVED" | "REJECTED">(
+    "APPROVED",
+  );
   const [reviewNotes, setReviewNotes] = useState("");
-  const [reviewLoading, setReviewLoading] = useState(false);
 
   // Reports state
-  const [reports, setReports] = useState<ContentReport[]>([]);
+  const [reports] = useState<ContentReport[]>([]);
   const [reportFilter, setReportFilter] = useState("all");
   const [resolveDialogOpen, setResolveDialogOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<ContentReport | null>(
@@ -136,28 +157,100 @@ const AdminDashboard = () => {
   );
   const [resolveNotes, setResolveNotes] = useState("");
 
+  const {
+    data: adminCoursesData,
+    isPending: coursesLoading,
+    isFetching: coursesFetching,
+    refetch: refetchCourses,
+  } = useQuery({
+    queryKey: ["admin-courses"],
+    queryFn: () => getAdminCoursesQueryFn(),
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: reviewAdminCourseMutateFn,
+    onSuccess: async (_data, variables) => {
+      toast.success(
+        variables.status === "APPROVED"
+          ? "Course approved and published."
+          : "Course rejected and returned to instructor.",
+      );
+      setReviewDialogOpen(false);
+      setSelectedCourse(null);
+      setReviewNotes("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-courses"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-course-review-queue"],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["courses"] }),
+      ]);
+    },
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, "Could not update course status."));
+    },
+  });
+
+  const courses = useMemo(
+    () => adminCoursesData?.courses ?? [],
+    [adminCoursesData?.courses],
+  );
+
   const filteredCourses = useMemo(
-    () => courses.filter((course) => courseFilter === "all" || course.review_status === courseFilter),
+    () =>
+      courses.filter(
+        (course) => courseFilter === "all" || course.status === courseFilter,
+      ),
     [courses, courseFilter],
   );
   const filteredReports = useMemo(
-    () => reports.filter((report) => reportFilter === "all" || report.status === reportFilter),
+    () =>
+      reports.filter(
+        (report) => reportFilter === "all" || report.status === reportFilter,
+      ),
     [reports, reportFilter],
   );
 
-  const pendingCourses = courses.filter(
-    (c) => c.review_status === "pending",
-  ).length;
-  const approvedCourses = courses.filter(
-    (c) => c.review_status === "approved",
-  ).length;
+  const pendingReviewCourses = useMemo(
+    () => courses.filter((c) => c.status === "PENDING_REVIEW"),
+    [courses],
+  );
+  const pendingCourses =
+    adminCoursesData?.stats.pending ?? pendingReviewCourses.length;
+  const approvedCourses =
+    adminCoursesData?.stats.published ??
+    courses.filter((c) => c.status === "APPROVED" || c.status === "PUBLISHED")
+      .length;
   const pendingReports = reports.filter((r) => r.status === "pending").length;
   const totalLectures = courses.reduce(
     (sum, c) => sum + c.sections.reduce((s, sec) => s + sec.lectures.length, 0),
     0,
   );
+  const uniqueInstructorsCount = useMemo(
+    () => new Set(courses.map((c) => c.instructor.user.id)).size,
+    [courses],
+  );
 
-  const courseColumns = useMemo<ColumnDef<CourseWithSections>[]>(
+  const openReviewModal = (
+    course: AdminCourseItem,
+    action: "APPROVED" | "REJECTED" = "APPROVED",
+  ) => {
+    setSelectedCourse(course);
+    setReviewAction(action);
+    setReviewNotes("");
+    setReviewDialogOpen(true);
+  };
+
+  const handleSubmitReview = () => {
+    if (!selectedCourse || reviewMutation.isPending) return;
+    reviewMutation.mutate({
+      courseId: selectedCourse.id,
+      status: reviewAction,
+      notes: reviewNotes,
+    });
+  };
+
+  const courseColumns = useMemo<ColumnDef<AdminCourseItem>[]>(
     () => [
       {
         accessorKey: "title",
@@ -166,90 +259,181 @@ const AdminDashboard = () => {
           const course = row.original;
           return (
             <div className="flex min-w-52 items-center gap-3">
-              {course.course_image_url ? (
-                <img src={course.course_image_url} alt="" className="h-9 w-14 shrink-0 rounded object-cover" />
+              {course.thumbnail ? (
+                <img
+                  src={course.thumbnail}
+                  alt={course.title}
+                  className="h-9 w-14 shrink-0 rounded object-cover"
+                />
               ) : (
-                <div className="flex h-9 w-14 shrink-0 items-center justify-center rounded bg-muted"><BookOpen className="h-4 w-4 text-muted-foreground" /></div>
+                <div className="flex h-9 w-14 shrink-0 items-center justify-center rounded bg-muted">
+                  <BookOpen className="h-4 w-4 text-muted-foreground" />
+                </div>
               )}
               <div className="min-w-0">
-                <p className="max-w-56 truncate font-medium text-foreground">{course.title}</p>
-                <p className="max-w-56 truncate text-xs text-muted-foreground">{course.subtitle || "Course submission"}</p>
+                <p className="max-w-56 truncate font-medium text-foreground">
+                  {course.title}
+                </p>
+                <p className="max-w-56 truncate text-xs text-muted-foreground">
+                  {course.instructor?.user?.name || "Instructor"}
+                </p>
               </div>
             </div>
           );
         },
       },
-      { accessorKey: "category", header: "Category", cell: ({ row }) => row.original.category || "—" },
-      { accessorKey: "level", header: "Level", cell: ({ row }) => row.original.level || "—" },
-      { accessorKey: "price", header: "Price", cell: ({ row }) => row.original.price ? `$${row.original.price}` : "Free" },
+      {
+        id: "category",
+        accessorFn: (course) => course.category?.name ?? "Uncategorized",
+        header: "Category",
+        cell: ({ row }) => row.original.category?.name || "—",
+      },
+      {
+        accessorKey: "level",
+        header: "Level",
+        cell: ({ row }) => row.original.level || "—",
+      },
+      {
+        accessorKey: "price",
+        header: "Price",
+        cell: ({ row }) => formatPrice(row.original.price),
+      },
       {
         id: "content",
-        accessorFn: (course) => course.sections.reduce((total, section) => total + section.lectures.length, 0),
+        accessorFn: (course) =>
+          course.sections.reduce(
+            (total, section) => total + section.lectures.length,
+            0,
+          ),
         header: "Content",
-        cell: ({ row }) => `${row.original.sections.length} sections · ${row.original.sections.reduce((total, section) => total + section.lectures.length, 0)} lectures`,
+        cell: ({ row }) =>
+          `${row.original.sections.length} sections · ${row.original.sections.reduce((total, section) => total + section.lectures.length, 0)} lectures`,
       },
-      { accessorKey: "review_status", header: "Review status", cell: ({ row }) => getReviewBadge(row.original.review_status) },
-      { accessorKey: "created_at", header: "Submitted", cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString() },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => getCourseStatusBadge(row.original.status),
+      },
+      {
+        accessorKey: "updatedAt",
+        header: "Updated",
+        cell: ({ row }) =>
+          new Date(row.original.updatedAt).toLocaleDateString(),
+      },
       {
         id: "actions",
         enableSorting: false,
         header: "",
-        cell: ({ row }) => (
-          <DataTableRowActions
-            row={row.original}
-            actions={[
-              { label: "Review course", onClick: (course) => { setSelectedCourse(course); setReviewDialogOpen(true); } },
-              { label: "Quick approve", onClick: (course) => { setSelectedCourse(course); setReviewAction("approved"); setReviewDialogOpen(true); } },
-              { label: "Reject", onClick: (course) => { setSelectedCourse(course); setReviewAction("rejected"); setReviewDialogOpen(true); } },
-            ]}
-          />
-        ),
+        cell: ({ row }) => {
+          const course = row.original;
+          const isPendingReview = course.status === "PENDING_REVIEW";
+          return (
+            <DataTableRowActions
+              row={course}
+              actions={[
+                {
+                  label: "Inspect course",
+                  onClick: (item) => openReviewModal(item, "APPROVED"),
+                },
+                ...(isPendingReview
+                  ? [
+                      {
+                        label: "Approve & publish",
+                        onClick: (item: AdminCourseItem) =>
+                          reviewMutation.mutate({
+                            courseId: item.id,
+                            status: "APPROVED",
+                          }),
+                      },
+                      {
+                        label: "Reject",
+                        onClick: (item: AdminCourseItem) =>
+                          openReviewModal(item, "REJECTED"),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          );
+        },
       },
     ],
-    [],
+    [reviewMutation],
   );
 
   const reportColumns = useMemo<ColumnDef<ContentReport>[]>(
     () => [
-      { accessorKey: "reason", header: "Reason", cell: ({ row }) => <span className="font-medium">{row.original.reason}</span> },
-      { accessorKey: "description", header: "Description", cell: ({ row }) => <span className="block max-w-72 truncate text-muted-foreground">{row.original.description || "—"}</span> },
-      { accessorKey: "status", header: "Status", cell: ({ row }) => getReportBadge(row.original.status) },
-      { accessorKey: "created_at", header: "Date", cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString() },
+      {
+        accessorKey: "reason",
+        header: "Reason",
+        cell: ({ row }) => (
+          <span className="font-medium">{row.original.reason}</span>
+        ),
+      },
+      {
+        accessorKey: "description",
+        header: "Description",
+        cell: ({ row }) => (
+          <span className="block max-w-72 truncate text-muted-foreground">
+            {row.original.description || "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => getReportBadge(row.original.status),
+      },
+      {
+        accessorKey: "created_at",
+        header: "Date",
+        cell: ({ row }) =>
+          new Date(row.original.created_at).toLocaleDateString(),
+      },
       {
         id: "actions",
         enableSorting: false,
         header: "",
-        cell: ({ row }) => row.original.status === "pending" ? (
-          <DataTableRowActions
-            row={row.original}
-            actions={[{ label: "Review report", onClick: (report) => { setSelectedReport(report); setResolveDialogOpen(true); } }]}
-          />
-        ) : null,
+        cell: ({ row }) =>
+          row.original.status === "pending" ? (
+            <DataTableRowActions
+              row={row.original}
+              actions={[
+                {
+                  label: "Review report",
+                  onClick: (report) => {
+                    setSelectedReport(report);
+                    setResolveDialogOpen(true);
+                  },
+                },
+              ]}
+            />
+          ) : null,
       },
     ],
     [],
   );
 
-  //   if (loading || authLoading) {
-  //     return (
-  //       <div className="min-h-screen bg-background flex items-center justify-center">
-  //         <RefreshCw className="h-8 w-8 animate-spin text-primary" />
-  //       </div>
-  //     );
-  //   }
-
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pt-16">
       <main className="container mx-auto px-4 py-8">
-        <div className="mb-8 flex items-center gap-3">
-          <Shield className="h-6 w-6 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-            <p className="text-sm text-muted-foreground">
-              Manage courses, users, and platform content
-            </p>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Shield className="h-6 w-6 text-primary" />
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">
+                Admin Dashboard
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Manage courses, users, and platform content
+              </p>
+            </div>
           </div>
+          <Button variant="outline" asChild>
+            <Link href="/admin/courses">Open Review Queue</Link>
+          </Button>
         </div>
+
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-4 mb-8">
             <TabsTrigger value="overview" className="flex items-center gap-2">
@@ -298,7 +482,7 @@ const AdminDashboard = () => {
                 {[
                   {
                     title: "Total Courses",
-                    value: courses.length,
+                    value: adminCoursesData?.stats.total ?? courses.length,
                     icon: BookOpen,
                     color: "text-primary",
                     bg: "bg-primary/10",
@@ -374,59 +558,76 @@ const AdminDashboard = () => {
                     </Button>
                   </CardHeader>
                   <CardContent>
-                    {courses.filter((c) => c.review_status === "pending")
-                      .length === 0 ? (
+                    {coursesLoading ? (
+                      <div className="flex items-center justify-center py-8 text-muted-foreground">
+                        <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                        Loading submitted courses...
+                      </div>
+                    ) : pendingReviewCourses.length === 0 ? (
                       <p className="text-center text-muted-foreground py-8">
                         No courses awaiting review
                       </p>
                     ) : (
                       <div className="space-y-3">
-                        {courses
-                          .filter((c) => c.review_status === "pending")
-                          .slice(0, 5)
-                          .map((course) => (
-                            <div
-                              key={course.id}
-                              className="flex items-center justify-between p-4 rounded-xl border border-border/50 bg-background/50"
-                            >
-                              <div className="flex items-center gap-4">
-                                {course.course_image_url ? (
-                                  <img
-                                    src={course.course_image_url}
-                                    alt=""
-                                    className="w-16 h-10 rounded-lg object-cover"
-                                  />
-                                ) : (
-                                  <div className="w-16 h-10 rounded-lg bg-muted flex items-center justify-center">
-                                    <BookOpen className="h-4 w-4 text-muted-foreground" />
-                                  </div>
-                                )}
-                                <div>
-                                  <p className="font-medium text-foreground">
-                                    {course.title}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {course.sections.length} sections ·{" "}
-                                    {course.sections.reduce(
-                                      (s, sec) => s + sec.lectures.length,
-                                      0,
-                                    )}{" "}
-                                    lectures ·{" "}
-                                    {course.category || "Uncategorized"}
-                                  </p>
+                        {pendingReviewCourses.slice(0, 5).map((course) => (
+                          <div
+                            key={course.id}
+                            className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-border/50 bg-background/50"
+                          >
+                            <div className="flex items-center gap-4">
+                              {course.thumbnail ? (
+                                <img
+                                  src={course.thumbnail}
+                                  alt={course.title}
+                                  className="w-16 h-10 rounded-lg object-cover"
+                                />
+                              ) : (
+                                <div className="w-16 h-10 rounded-lg bg-muted flex items-center justify-center">
+                                  <BookOpen className="h-4 w-4 text-muted-foreground" />
                                 </div>
+                              )}
+                              <div>
+                                <p className="font-medium text-foreground">
+                                  {course.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {course.instructor?.user?.name || "Instructor"}{" "}
+                                  · {course.sections.length} sections ·{" "}
+                                  {course.sections.reduce(
+                                    (s, sec) => s + sec.lectures.length,
+                                    0,
+                                  )}{" "}
+                                  lectures ·{" "}
+                                  {course.category?.name || "Uncategorized"}
+                                </p>
                               </div>
+                            </div>
+                            <div className="flex items-center gap-2">
                               <Button
                                 size="sm"
-                                onClick={() => {
-                                  setSelectedCourse(course);
-                                  setReviewDialogOpen(true);
-                                }}
+                                variant="outline"
+                                onClick={() =>
+                                  openReviewModal(course, "APPROVED")
+                                }
                               >
                                 Review
                               </Button>
+                              <Button
+                                size="sm"
+                                className="bg-green-600 hover:bg-green-700"
+                                disabled={reviewMutation.isPending}
+                                onClick={() =>
+                                  reviewMutation.mutate({
+                                    courseId: course.id,
+                                    status: "APPROVED",
+                                  })
+                                }
+                              >
+                                Approve
+                              </Button>
                             </div>
-                          ))}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </CardContent>
@@ -499,27 +700,37 @@ const AdminDashboard = () => {
                 className="flex flex-col gap-4 sm:flex-row sm:items-center"
               >
                 <Select value={courseFilter} onValueChange={setCourseFilter}>
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-[200px]">
                     <SelectValue placeholder="Filter by status" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Courses</SelectItem>
-                    <SelectItem value="pending">Pending Review</SelectItem>
-                    <SelectItem value="approved">Approved</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
-                    <SelectItem value="needs_changes">Needs Changes</SelectItem>
+                    <SelectItem value="PENDING_REVIEW">
+                      Pending Review
+                    </SelectItem>
+                    <SelectItem value="APPROVED">Approved</SelectItem>
+                    <SelectItem value="PUBLISHED">Published</SelectItem>
+                    <SelectItem value="REJECTED">Rejected</SelectItem>
+                    <SelectItem value="DRAFT">Draft</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant="outline" onClick={() => {}}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
+                <Button
+                  variant="outline"
+                  disabled={coursesFetching}
+                  onClick={() => void refetchCourses()}
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 mr-2 ${coursesFetching ? "animate-spin" : ""}`}
+                  />
                   Refresh
                 </Button>
               </motion.div>
 
-                            <motion.div variants={itemVariants}>
+              <motion.div variants={itemVariants}>
                 <DataTable
                   columns={courseColumns}
                   data={filteredCourses}
+                  isLoading={coursesLoading}
                   searchPlaceholder="Search courses, categories, or status..."
                   showColumnVisibility
                   pagination
@@ -562,7 +773,7 @@ const AdminDashboard = () => {
                         <Card className="border-border/50">
                           <CardContent className="p-4 text-center">
                             <p className="text-2xl font-bold text-foreground">
-                              {courses.length}
+                              {uniqueInstructorsCount}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               Instructors with courses
@@ -617,13 +828,13 @@ const AdminDashboard = () => {
                     <SelectItem value="dismissed">Dismissed</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant="outline" onClick={() => {}}>
+                <Button variant="outline" onClick={() => void refetchCourses()}>
                   <RefreshCw className="h-4 w-4 mr-2" />
                   Refresh
                 </Button>
               </motion.div>
 
-                            <motion.div variants={itemVariants}>
+              <motion.div variants={itemVariants}>
                 <DataTable
                   columns={reportColumns}
                   data={filteredReports}
@@ -640,7 +851,7 @@ const AdminDashboard = () => {
 
       {/* Review Course Dialog */}
       <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />
@@ -650,10 +861,10 @@ const AdminDashboard = () => {
           {selectedCourse && (
             <div className="space-y-6">
               <div className="flex gap-4">
-                {selectedCourse.course_image_url ? (
+                {selectedCourse.thumbnail ? (
                   <img
-                    src={selectedCourse.course_image_url}
-                    alt=""
+                    src={selectedCourse.thumbnail}
+                    alt={selectedCourse.title}
                     className="w-32 h-20 rounded-lg object-cover"
                   />
                 ) : (
@@ -662,23 +873,25 @@ const AdminDashboard = () => {
                   </div>
                 )}
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-foreground">
-                    {selectedCourse.title}
-                  </h3>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-lg font-semibold text-foreground">
+                      {selectedCourse.title}
+                    </h3>
+                    {getCourseStatusBadge(selectedCourse.status)}
+                  </div>
                   <p className="text-sm text-muted-foreground">
-                    {selectedCourse.subtitle}
+                    {selectedCourse.subtitle ||
+                      `By ${selectedCourse.instructor?.user?.name || "Instructor"}`}
                   </p>
                   <div className="flex gap-2 mt-2 flex-wrap">
                     <Badge variant="secondary">
-                      {selectedCourse.category || "No category"}
+                      {selectedCourse.category?.name || "No category"}
                     </Badge>
                     <Badge variant="secondary">
                       {selectedCourse.level || "No level"}
                     </Badge>
                     <Badge variant="secondary">
-                      {selectedCourse.price
-                        ? `$${selectedCourse.price}`
-                        : "Free"}
+                      {formatPrice(selectedCourse.price)}
                     </Badge>
                   </div>
                 </div>
@@ -689,7 +902,7 @@ const AdminDashboard = () => {
                   <h4 className="text-sm font-medium text-foreground mb-1">
                     Description
                   </h4>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                     {selectedCourse.description}
                   </p>
                 </div>
@@ -716,66 +929,56 @@ const AdminDashboard = () => {
                 </div>
               </div>
 
-              {selectedCourse.review_notes && (
-                <div className="p-3 rounded-lg bg-muted/50 border border-border/50">
-                  <p className="text-xs text-muted-foreground mb-1">
-                    Previous review notes:
-                  </p>
-                  <p className="text-sm text-foreground">
-                    {selectedCourse.review_notes}
-                  </p>
+              {selectedCourse.status === "PENDING_REVIEW" ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-medium text-foreground">
+                      Decision
+                    </label>
+                    <Select
+                      value={reviewAction}
+                      onValueChange={(v) =>
+                        setReviewAction(v as typeof reviewAction)
+                      }
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="APPROVED">
+                          <span className="flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 text-green-500" />
+                            Approve & Publish
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="REJECTED">
+                          <span className="flex items-center gap-2">
+                            <XCircle className="h-4 w-4 text-destructive" />
+                            Reject
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground">
+                      Review Notes (optional)
+                    </label>
+                    <Textarea
+                      placeholder="Add feedback for the instructor..."
+                      value={reviewNotes}
+                      onChange={(e) => setReviewNotes(e.target.value)}
+                      className="mt-1"
+                      rows={3}
+                    />
+                  </div>
                 </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Only courses with Pending Review status can be approved or
+                  rejected.
+                </p>
               )}
-
-              <div className="space-y-3">
-                <div>
-                  <label className="text-sm font-medium text-foreground">
-                    Decision
-                  </label>
-                  <Select
-                    value={reviewAction}
-                    onValueChange={(v) =>
-                      setReviewAction(v as typeof reviewAction)
-                    }
-                  >
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="approved">
-                        <span className="flex items-center gap-2">
-                          <CheckCircle className="h-4 w-4 text-green-500" />{" "}
-                          Approve
-                        </span>
-                      </SelectItem>
-                      <SelectItem value="needs_changes">
-                        <span className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-yellow-500" /> Request
-                          Changes
-                        </span>
-                      </SelectItem>
-                      <SelectItem value="rejected">
-                        <span className="flex items-center gap-2">
-                          <XCircle className="h-4 w-4 text-destructive" />{" "}
-                          Reject
-                        </span>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-foreground">
-                    Review Notes
-                  </label>
-                  <Textarea
-                    placeholder="Add feedback for the instructor..."
-                    value={reviewNotes}
-                    onChange={(e) => setReviewNotes(e.target.value)}
-                    className="mt-1"
-                    rows={3}
-                  />
-                </div>
-              </div>
             </div>
           )}
           <DialogFooter>
@@ -783,28 +986,24 @@ const AdminDashboard = () => {
               variant="outline"
               onClick={() => setReviewDialogOpen(false)}
             >
-              Cancel
+              Close
             </Button>
-            <Button
-              onClick={() => {}}
-              disabled={reviewLoading}
-              className={
-                reviewAction === "approved"
-                  ? "bg-green-600 hover:bg-green-700"
-                  : reviewAction === "rejected"
-                    ? "bg-destructive hover:bg-destructive/90"
-                    : ""
-              }
-            >
-              {reviewLoading ? (
-                <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-              ) : null}
-              {reviewAction === "approved"
-                ? "Approve Course"
-                : reviewAction === "rejected"
-                  ? "Reject Course"
-                  : "Request Changes"}
-            </Button>
+            {selectedCourse?.status === "PENDING_REVIEW" && (
+              <Button
+                onClick={handleSubmitReview}
+                disabled={reviewMutation.isPending}
+                className={
+                  reviewAction === "APPROVED"
+                    ? "bg-green-600 hover:bg-green-700"
+                    : "bg-destructive hover:bg-destructive/90"
+                }
+              >
+                {reviewMutation.isPending ? (
+                  <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                {reviewAction === "APPROVED" ? "Approve Course" : "Reject Course"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -856,7 +1055,7 @@ const AdminDashboard = () => {
             >
               Cancel
             </Button>
-            <Button onClick={() => {}}>Submit</Button>
+            <Button onClick={() => setResolveDialogOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

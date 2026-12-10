@@ -72,11 +72,11 @@ export const submitCourseForReviewMutateFn = async (courseId: string) => {
 };
 
 export const getCourseReviewQueueQueryFn = async () => {
-  const res = await axiosClient.get("/courses/admin/review-queue");
+  const res = await axiosClient.get("/admin/courses/review-queue");
   return res.data;
 };
 
 export const approveCourseMutateFn = async (courseId: string) => {
-  const res = await axiosClient.post(`/courses/admin/${courseId}/approve`);
+  const res = await axiosClient.post(`/admin/courses/${courseId}/approve`);
   return res.data;
 };

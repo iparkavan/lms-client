@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { safeFetch } from "@/utils/safe-fetch";
 import { UserInfoProfileType } from "@/types/auth-types";
 import ConditionalNavbar from "@/components/common/conditional-navbar";
+import GoogleOneTap from "@/components/common/google-one-tap";
 import { getApiBaseUrl, getSiteUrl } from "@/utils/server-config";
 
 const geistSans = Geist({
@@ -90,6 +91,7 @@ export default async function RootLayout({
           <QueryProvider>
             <UserProvider initialUser={user}>
               <ConditionalNavbar initialUser={user} />
+              <GoogleOneTap />
               {children}
               <Toaster />
             </UserProvider>

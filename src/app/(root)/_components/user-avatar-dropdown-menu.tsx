@@ -41,7 +41,7 @@ export function UserAvatarDropdownMenu({
   const router = useRouter();
 
   const logoutHandler = () => {
-    Cookies.remove(ACCESS_TOKEN);
+    Cookies.remove(ACCESS_TOKEN, { path: "/" });
     clearUser();
     router.push(LOGIN_ROUTE);
   };

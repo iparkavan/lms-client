@@ -103,7 +103,7 @@ const Navbar = ({
             transition={{ delay: 0.3 }}
             className="hidden md:flex items-center gap-8"
           >
-            {!user && (
+            {/* {!user && (
               <>
                 <a
                   href="/#hero"
@@ -138,7 +138,7 @@ const Navbar = ({
                   Contact Us
                 </a>
               </>
-            )}
+            )} */}
 
             {user && (
               <div className="flex items-center gap-6">

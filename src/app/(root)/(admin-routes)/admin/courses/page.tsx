@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -13,38 +14,28 @@ import {
   LoaderCircle,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
-import { approveCourseMutateFn, getCourseReviewQueueQueryFn } from "@/apis/course-api";
+import {
+  approveAdminCourseMutateFn,
+  getAdminCourseReviewQueueQueryFn,
+  rejectAdminCourseMutateFn,
+  type AdminCourseItem,
+  type AdminReviewQueueResponse,
+} from "@/apis/admin-course-api";
 import { DataTable } from "@/components/common/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/common/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
-type ReviewLecture = { id: string; title: string; type: string; video?: { duration: number | null; status: string } | null };
-type ReviewSection = { id: string; title: string; lectures: ReviewLecture[] };
-type ReviewCourse = {
-  id: string;
-  title: string;
-  subtitle?: string | null;
-  description: string;
-  thumbnail?: string | null;
-  price: number;
-  level: string;
-  status: string;
-  updatedAt: string;
-  category: { id: string; name: string };
-  instructor: { user: { id: string; name: string; email?: string | null } };
-  sections: ReviewSection[];
-};
-type ReviewQueue = {
-  courses: ReviewCourse[];
-  stats: { pending: number; approved: number; published: number };
-};
+type ReviewCourse = AdminCourseItem;
+type ReviewQueue = AdminReviewQueueResponse;
 
 const formatDuration = (seconds: number) => {
   const minutes = Math.max(0, Math.round(seconds / 60));
@@ -53,23 +44,54 @@ const formatDuration = (seconds: number) => {
 
 export default function AdminCourseReviewPage() {
   const [selectedCourse, setSelectedCourse] = useState<ReviewCourse | null>(null);
+  const [rejectNotes, setRejectNotes] = useState("");
   const queryClient = useQueryClient();
   const { data, isPending, isError, refetch } = useQuery<ReviewQueue>({
     queryKey: ["admin-course-review-queue"],
-    queryFn: getCourseReviewQueueQueryFn,
+    queryFn: getAdminCourseReviewQueueQueryFn,
   });
+
+  const invalidateReviewQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin-course-review-queue"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-courses"] }),
+      queryClient.invalidateQueries({ queryKey: ["courses"] }),
+    ]);
+  };
+
   const approveMutation = useMutation({
-    mutationFn: approveCourseMutateFn,
+    mutationFn: approveAdminCourseMutateFn,
     onSuccess: async () => {
       toast.success("Course approved and published.");
       setSelectedCourse(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["admin-course-review-queue"] }),
-        queryClient.invalidateQueries({ queryKey: ["courses"] }),
-      ]);
+      setRejectNotes("");
+      await invalidateReviewQueries();
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Approval failed."),
+    onError: (error) => {
+      const apiMessage = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : null;
+      toast.error(apiMessage || (error instanceof Error ? error.message : "Approval failed."));
+    },
   });
+
+  const rejectMutation = useMutation({
+    mutationFn: rejectAdminCourseMutateFn,
+    onSuccess: async () => {
+      toast.success("Course rejected and returned to instructor.");
+      setSelectedCourse(null);
+      setRejectNotes("");
+      await invalidateReviewQueries();
+    },
+    onError: (error) => {
+      const apiMessage = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : null;
+      toast.error(apiMessage || (error instanceof Error ? error.message : "Rejection failed."));
+    },
+  });
+
+  const isMutating = approveMutation.isPending || rejectMutation.isPending;
 
   const courses = data?.courses ?? [];
 
@@ -140,7 +162,11 @@ export default function AdminCourseReviewPage() {
         cell: ({ row }) => (
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setSelectedCourse(row.original)}>Review</Button>
-            <Button size="sm" onClick={() => approveMutation.mutate(row.original.id)} disabled={approveMutation.isPending}>
+            <Button size="sm" variant="destructive" onClick={() => rejectMutation.mutate({ courseId: row.original.id })} disabled={isMutating}>
+              {rejectMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+              <span className="sr-only">Reject {row.original.title}</span>
+            </Button>
+            <Button size="sm" onClick={() => approveMutation.mutate(row.original.id)} disabled={isMutating}>
               {approveMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               <span className="sr-only">Approve {row.original.title}</span>
             </Button>
@@ -148,7 +174,7 @@ export default function AdminCourseReviewPage() {
         ),
       },
     ],
-    [approveMutation.isPending, approveMutation.mutate],
+    [approveMutation, isMutating, rejectMutation],
   );
 
   return (
@@ -215,14 +241,31 @@ export default function AdminCourseReviewPage() {
         </section>
       </div>
 
-      <Dialog open={!!selectedCourse} onOpenChange={(open) => !open && setSelectedCourse(null)}>
+      <Dialog open={!!selectedCourse} onOpenChange={(open) => { if (!open) { setSelectedCourse(null); setRejectNotes(""); } }}>
         {selectedCourse && <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto rounded-2xl p-0">
           <div className="relative h-52 bg-muted sm:h-64">{selectedCourse.thumbnail && <Image src={selectedCourse.thumbnail} alt="" fill sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />}<div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" /><div className="absolute bottom-5 left-6 right-6 text-white"><Badge className="mb-3 border-white/30 bg-white/15 text-white">{selectedCourse.category.name}</Badge><DialogHeader><DialogTitle className="text-left text-2xl text-white">{selectedCourse.title}</DialogTitle></DialogHeader><p className="mt-1 text-sm text-white/80">Submitted by {selectedCourse.instructor.user.name}</p></div></div>
           <div className="space-y-6 p-6">
             <div><h3 className="mb-2 font-semibold">Course overview</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{selectedCourse.description}</p></div>
             <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Level</p><p className="mt-1 font-medium">{selectedCourse.level}</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Price</p><p className="mt-1 font-medium">{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR" }).format(selectedCourse.price)}</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Instructor contact</p><p className="mt-1 truncate font-medium">{selectedCourse.instructor.user.email || "Not provided"}</p></div></div>
             <div><h3 className="mb-3 font-semibold">Curriculum <span className="font-normal text-muted-foreground">({selectedCourse.sections.length} sections)</span></h3><div className="space-y-3">{selectedCourse.sections.map((section, index) => <div key={section.id} className="rounded-xl border p-4"><p className="font-medium">{index + 1}. {section.title}</p><div className="mt-3 space-y-2">{section.lectures.map((lecture) => <div key={lecture.id} className="flex items-center justify-between gap-3 text-sm text-muted-foreground"><span className="inline-flex min-w-0 items-center gap-2"><BookOpen className="h-4 w-4 shrink-0" /><span className="truncate">{lecture.title}</span><Badge variant="outline" className="text-[10px]">{lecture.type}</Badge></span>{lecture.video?.duration ? <span className="shrink-0">{formatDuration(lecture.video.duration)}</span> : null}</div>)}{section.lectures.length === 0 && <p className="text-sm text-muted-foreground">No lectures added.</p>}</div></div>)}</div></div>
-            <div className="flex justify-end gap-2 border-t pt-4"><Button variant="outline" onClick={() => setSelectedCourse(null)} className="rounded-xl">Close</Button><Button onClick={() => approveMutation.mutate(selectedCourse.id)} disabled={approveMutation.isPending} className="rounded-xl">{approveMutation.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Approve and publish</Button></div>
+            <div>
+              <label className="mb-2 block text-sm font-medium">Review notes (optional for rejection)</label>
+              <Textarea
+                value={rejectNotes}
+                onChange={(e) => setRejectNotes(e.target.value)}
+                placeholder="Share feedback for the instructor if requesting changes or rejecting..."
+                rows={3}
+              />
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button variant="outline" onClick={() => { setSelectedCourse(null); setRejectNotes(""); }} className="rounded-xl">Close</Button>
+              <Button variant="destructive" onClick={() => rejectMutation.mutate({ courseId: selectedCourse.id, notes: rejectNotes })} disabled={isMutating} className="rounded-xl">
+                {rejectMutation.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <X className="mr-2 h-4 w-4" />}Reject
+              </Button>
+              <Button onClick={() => approveMutation.mutate(selectedCourse.id)} disabled={isMutating} className="rounded-xl">
+                {approveMutation.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Approve and publish
+              </Button>
+            </div>
           </div>
         </DialogContent>}
       </Dialog>

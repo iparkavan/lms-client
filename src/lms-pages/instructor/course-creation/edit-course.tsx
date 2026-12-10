@@ -1437,8 +1437,21 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
       return;
     }
 
+    if (
+      sections.length === 0 ||
+      !sections.some((section) => section.lectures.length > 0)
+    ) {
+      toast.error(
+        "Add at least one section and lecture before submitting for review.",
+      );
+      return;
+    }
+
     try {
-      await autoSaveUpdateCourseMutate({ courseId, data: form.getValues() });
+      await autoSaveUpdateCourseMutate({
+        courseId,
+        data: buildCoursePayload(),
+      });
       await Promise.all(
         sections.flatMap((section) => [
           updateSectionMutate({
@@ -1464,13 +1477,25 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
       );
       await submitCourseForReview(courseId);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["get-course-by-id", courseId] }),
+        queryClient.invalidateQueries({
+          queryKey: ["get-course-by-id", courseId],
+        }),
         queryClient.invalidateQueries({ queryKey: ["instructor-courses"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-courses"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-course-review-queue"],
+        }),
       ]);
       toast.success("Course submitted for admin review.");
     } catch (error) {
+      const apiMessage = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : null;
       toast.error(
-        error instanceof Error ? error.message : "Could not submit this course for review.",
+        apiMessage ||
+          (error instanceof Error
+            ? error.message
+            : "Could not submit this course for review."),
       );
     }
   };
@@ -1575,7 +1600,19 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
                       <h1 className="text-lg font-bold text-foreground">
                         {watchedTitle || "Untitled Course"}
                       </h1>
-                      <Badge variant="secondary" className="mt-1">
+                      <Badge
+                        variant="secondary"
+                        className={`mt-1 ${
+                          courseData?.course?.status === "APPROVED" ||
+                          courseData?.course?.status === "PUBLISHED"
+                            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
+                            : courseData?.course?.status === "PENDING_REVIEW"
+                              ? "border-amber-500/20 bg-amber-500/10 text-amber-600"
+                              : courseData?.course?.status === "REJECTED"
+                                ? "border-destructive/20 bg-destructive/10 text-destructive"
+                                : ""
+                        }`}
+                      >
                         {(courseData?.course?.status ?? "DRAFT")
                           .toLowerCase()
                           .replaceAll("_", " ")}
@@ -1610,13 +1647,24 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
                         isFullCoursePending ||
                         isSavePending ||
                         isSubmittingForReview ||
-                        courseData?.course?.status === "PENDING_REVIEW"
+                        courseData?.course?.status === "PENDING_REVIEW" ||
+                        courseData?.course?.status === "APPROVED" ||
+                        courseData?.course?.status === "PUBLISHED"
                       }
                     >
                       {isSubmittingForReview ? (
-                        <><Loader className="mr-2 h-4 w-4 animate-spin" />Submitting...</>
+                        <>
+                          <Loader className="mr-2 h-4 w-4 animate-spin" />
+                          Submitting...
+                        </>
                       ) : courseData?.course?.status === "PENDING_REVIEW" ? (
                         "Awaiting review"
+                      ) : courseData?.course?.status === "APPROVED" ? (
+                        "Approved"
+                      ) : courseData?.course?.status === "PUBLISHED" ? (
+                        "Published"
+                      ) : courseData?.course?.status === "REJECTED" ? (
+                        "Resubmit for review"
                       ) : (
                         "Submit for review"
                       )}
