@@ -17,12 +17,15 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { CourseFormData, courseSchema } from "@/schema/course-schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   DollarSign,
   Eye,
   Image,
@@ -229,60 +232,100 @@ const CourseSidebar = memo(
     activeSection,
     onSectionChange,
     progress,
+    sectionCompletion,
   }: {
     activeSection: ActiveSection;
     onSectionChange: (id: ActiveSection) => void;
     progress: number;
-  }) => (
-    <Sidebar className="border-r border-border pt-20">
-      <SidebarHeader className="p-4 border-b border-border">
-        <Link
-          href="/instructor"
-          className="flex items-center gap-2 text-foreground hover:text-primary transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="font-medium">Back to Dashboard</span>
-        </Link>
-      </SidebarHeader>
+    sectionCompletion: Partial<Record<ActiveSection, boolean>>;
+  }) => {
+    const { isMobile, setOpenMobile } = useSidebar();
 
-      <SidebarContent className="p-2">
-        {sidebarNavigation.map((group) => (
-          <SidebarGroup key={group.group}>
-            <SidebarGroupLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">
-              {group.group}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      type="button"
-                      onClick={() => onSectionChange(item.id)}
-                      isActive={activeSection === item.id}
-                      className="w-full justify-start"
-                    >
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
-      </SidebarContent>
+    const handleSelect = (id: ActiveSection) => {
+      onSectionChange(id);
+      if (isMobile) {
+        setOpenMobile(false);
+      }
+    };
 
-      <div className="mt-auto p-4 border-t border-border">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Course Progress</span>
-            <span className="font-medium text-foreground">{progress}%</span>
+    return (
+      <Sidebar className="border-r border-border bg-sidebar md:top-[65px] md:bottom-0 md:h-[calc(100dvh-65px)]">
+        <SidebarHeader className="border-b border-border/80 px-4 py-3.5">
+          <Link
+            href="/instructor"
+            className="group inline-flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>Back to Dashboard</span>
+          </Link>
+        </SidebarHeader>
+
+        <SidebarContent className="px-2.5 py-3">
+          {sidebarNavigation.map((group) => (
+            <SidebarGroup key={group.group} className="px-1 py-2">
+              <SidebarGroupLabel className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                {group.group}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const isActive = activeSection === item.id;
+                    const isCompleted = !!sectionCompletion[item.id];
+
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton
+                          type="button"
+                          onClick={() => handleSelect(item.id)}
+                          isActive={isActive}
+                          className={`h-9 w-full justify-between rounded-lg px-2.5 text-sm transition-all ${
+                            isActive
+                              ? "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+                              : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <item.icon
+                              className={`h-4 w-4 shrink-0 ${
+                                isActive
+                                  ? "text-primary"
+                                  : "text-muted-foreground"
+                              }`}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {isCompleted && (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          )}
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </SidebarContent>
+
+        <div className="mt-auto border-t border-border/80 bg-muted/20 p-4">
+          <div className="rounded-xl border border-border/60 bg-background/80 p-3 shadow-xs">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-medium text-muted-foreground">
+                Course Progress
+              </span>
+              <span className="font-semibold text-foreground">{progress}%</span>
+            </div>
+            <Progress value={progress} className="h-2" />
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              {progress === 100
+                ? "Ready to submit for review"
+                : "Complete sections to publish"}
+            </p>
           </div>
-          <Progress value={progress} className="h-2" />
         </div>
-      </div>
-    </Sidebar>
-  ),
+      </Sidebar>
+    );
+  },
 );
 CourseSidebar.displayName = "CourseSidebar";
 
@@ -337,6 +380,7 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
   const latestSaveRef = useRef(0);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const prevSectionsRef = useRef<Section[]>([]);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -1359,7 +1403,51 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
 
   const setActiveSectionHandler = useCallback((id: ActiveSection) => {
     setActiveSection(id);
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
+
+  const sectionCompletion = useMemo<Partial<Record<ActiveSection, boolean>>>(
+    () => ({
+      [ACTIVE_SECTIONS.INTENDED_LEARNERS]:
+        learningObjectives.filter((o) => o.trim()).length >= 4,
+      [ACTIVE_SECTIONS.CURRICULUM]:
+        sections.length > 0 && sections.some((s) => s.lectures.length > 0),
+      [ACTIVE_SECTIONS.LANDING_PAGE]: Boolean(
+        watchedTitle && watchedDescription && watchedCategory,
+      ),
+      [ACTIVE_SECTIONS.PRICING]: Boolean(watchedPrice),
+    }),
+    [
+      learningObjectives,
+      sections,
+      watchedTitle,
+      watchedDescription,
+      watchedCategory,
+      watchedPrice,
+    ],
+  );
+
+  const activeNavMeta = useMemo(() => {
+    for (const group of sidebarNavigation) {
+      const item = group.items.find((entry) => entry.id === activeSection);
+      if (item) {
+        return { group: group.group, label: item.label };
+      }
+    }
+    return null;
+  }, [activeSection]);
+
+  const flatNavigationItems = useMemo(
+    () =>
+      sidebarNavigation.flatMap((group) =>
+        group.items.map((item) => ({
+          id: item.id as ActiveSection,
+          label: item.label,
+          icon: item.icon,
+        })),
+      ),
+    [],
+  );
 
   // ─── Form submit ──────────────────────────────────────────────────────────
 
@@ -1574,140 +1662,247 @@ const EditCourse: React.FC<CreateCourseProps> = ({ courseId }) => {
     }
   };
 
+  const courseStatus = courseData?.course?.status ?? "DRAFT";
+
   return (
-    <SidebarProvider defaultOpen>
-      <div className="min-h-screen flex w-full bg-background">
+    <div className="flex h-[calc(100dvh-65px)] w-full flex-col overflow-hidden bg-background">
+      <SidebarProvider
+        defaultOpen
+        className="h-full min-h-0 w-full overflow-hidden"
+      >
         {/* ✅ Memoized sidebar — won't re-render on form changes */}
         <CourseSidebar
           activeSection={activeSection}
           onSectionChange={setActiveSectionHandler}
           progress={progress}
+          sectionCompletion={sectionCompletion}
         />
 
         {/* Main Content */}
-        <div className="flex-1 flex flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/25">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="h-full">
-              <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-                <div className="flex items-center justify-between px-6 py-4">
-                  <div className="flex items-center gap-4">
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+            >
+              <header className="z-20 shrink-0 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+                <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3 lg:px-8">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                     <SidebarTrigger
                       type="button"
-                      className="hover:text-white"
+                      className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                     />
-                    <div>
+                    <div className="hidden h-7 w-px shrink-0 bg-border sm:block" />
+                    <div className="min-w-0 flex-1">
                       {/* ✅ useWatch value — no form.watch() call in render */}
-                      <h1 className="text-lg font-bold text-foreground">
-                        {watchedTitle || "Untitled Course"}
-                      </h1>
-                      <Badge
-                        variant="secondary"
-                        className={`mt-1 ${
-                          courseData?.course?.status === "APPROVED" ||
-                          courseData?.course?.status === "PUBLISHED"
-                            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
-                            : courseData?.course?.status === "PENDING_REVIEW"
-                              ? "border-amber-500/20 bg-amber-500/10 text-amber-600"
-                              : courseData?.course?.status === "REJECTED"
-                                ? "border-destructive/20 bg-destructive/10 text-destructive"
-                                : ""
-                        }`}
-                      >
-                        {(courseData?.course?.status ?? "DRAFT")
-                          .toLowerCase()
-                          .replaceAll("_", " ")}
-                      </Badge>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h1 className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                          {watchedTitle || "Untitled Course"}
+                        </h1>
+                        <Badge
+                          variant="secondary"
+                          className={`hidden shrink-0 rounded-full border px-2 py-0 text-[11px] font-medium capitalize sm:inline-flex ${
+                            courseStatus === "APPROVED" ||
+                            courseStatus === "PUBLISHED"
+                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : courseStatus === "PENDING_REVIEW"
+                                ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                                : courseStatus === "REJECTED"
+                                  ? "border-destructive/25 bg-destructive/10 text-destructive"
+                                  : "border-border/80 bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {courseStatus.toLowerCase().replaceAll("_", " ")}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                        <span className="capitalize sm:hidden">
+                          {courseStatus.toLowerCase().replaceAll("_", " ")}
+                        </span>
+                        {activeNavMeta && (
+                          <span className="hidden truncate sm:inline">
+                            {activeNavMeta.group}
+                            <span className="mx-1.5 text-border">/</span>
+                            <span className="font-medium text-foreground/80">
+                              {activeNavMeta.label}
+                            </span>
+                          </span>
+                        )}
+                        {autoSaveStatus !== "Idle" && (
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium ${
+                              autoSaveStatus === "Saved"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : autoSaveStatus === "Error"
+                                  ? "text-destructive"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {autoSaveStatus === "Saving..." && (
+                              <Loader className="h-3 w-3 animate-spin" />
+                            )}
+                            {autoSaveStatus === "Saved" && (
+                              <CheckCircle2 className="h-3 w-3" />
+                            )}
+                            {autoSaveStatus === "Error" && (
+                              <AlertCircle className="h-3 w-3" />
+                            )}
+                            {autoSaveStatus === "Error"
+                              ? "Save failed"
+                              : autoSaveStatus}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <Button
                       type="button"
                       variant="outline"
-                      className="border-border"
+                      size="sm"
+                      className="hidden h-9 border-border lg:inline-flex"
                     >
-                      <Eye className="mr-2 h-4 w-4" />
+                      <Eye className="mr-1.5 h-4 w-4" />
                       Preview
                     </Button>
-                    <Button type="submit" disabled={isFullCoursePending}>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Save course"
+                      disabled={isFullCoursePending}
+                      className="h-9 border-border px-2.5 sm:px-3"
+                    >
                       {isFullCoursePending ? (
                         <>
-                          <Loader className="animate-spin" /> Saving...
+                          <Loader className="h-4 w-4 animate-spin sm:mr-1.5" />
+                          <span className="hidden sm:inline">Saving...</span>
                         </>
                       ) : (
                         <>
-                          <Save className="mr-2 h-4 w-4" /> Save
+                          <Save className="h-4 w-4 sm:mr-1.5" />
+                          <span className="hidden sm:inline">Save</span>
                         </>
                       )}
                     </Button>
                     <Button
                       type="button"
-                      className="bg-gradient-primary hover:opacity-90"
+                      size="sm"
+                      className="h-9 whitespace-nowrap bg-gradient-primary px-3 text-primary-foreground shadow-sm hover:opacity-90 sm:px-4"
                       onClick={handleSubmitForReview}
                       disabled={
                         isFullCoursePending ||
                         isSavePending ||
                         isSubmittingForReview ||
-                        courseData?.course?.status === "PENDING_REVIEW" ||
-                        courseData?.course?.status === "APPROVED" ||
-                        courseData?.course?.status === "PUBLISHED"
+                        courseStatus === "PENDING_REVIEW" ||
+                        courseStatus === "APPROVED" ||
+                        courseStatus === "PUBLISHED"
                       }
                     >
                       {isSubmittingForReview ? (
                         <>
-                          <Loader className="mr-2 h-4 w-4 animate-spin" />
-                          Submitting...
+                          <Loader className="mr-1.5 h-4 w-4 animate-spin" />
+                          <span>Submitting...</span>
                         </>
-                      ) : courseData?.course?.status === "PENDING_REVIEW" ? (
-                        "Awaiting review"
-                      ) : courseData?.course?.status === "APPROVED" ? (
+                      ) : courseStatus === "PENDING_REVIEW" ? (
+                        <>
+                          <span className="sm:hidden">Pending</span>
+                          <span className="hidden sm:inline">
+                            Awaiting review
+                          </span>
+                        </>
+                      ) : courseStatus === "APPROVED" ? (
                         "Approved"
-                      ) : courseData?.course?.status === "PUBLISHED" ? (
+                      ) : courseStatus === "PUBLISHED" ? (
                         "Published"
-                      ) : courseData?.course?.status === "REJECTED" ? (
-                        "Resubmit for review"
+                      ) : courseStatus === "REJECTED" ? (
+                        <>
+                          <span className="sm:hidden">Resubmit</span>
+                          <span className="hidden sm:inline">
+                            Resubmit for review
+                          </span>
+                        </>
                       ) : (
-                        "Submit for review"
+                        <>
+                          <span className="sm:hidden">Submit</span>
+                          <span className="hidden sm:inline">
+                            Submit for review
+                          </span>
+                        </>
                       )}
                     </Button>
                   </div>
                 </div>
+
+                {/* Mobile quick-switch section tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto border-t border-border/60 px-3 py-2 md:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {flatNavigationItems.map((item) => {
+                    const isActive = activeSection === item.id;
+                    const isCompleted = !!sectionCompletion[item.id];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setActiveSectionHandler(item.id)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                          isActive
+                            ? "border-primary/30 bg-primary/10 text-primary"
+                            : "border-border/70 bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <item.icon className="h-3.5 w-3.5" />
+                        <span>{item.label}</span>
+                        {isCompleted && (
+                          <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </header>
 
               {/* ✅ Suspense wraps lazy-loaded sections */}
-              <main className="flex-1 overflow-auto">
-                <div className="max-w-4xl mx-auto px-6 py-8">
-                  <Suspense
-                    fallback={
-                      <div className="flex items-center justify-center py-16 text-muted-foreground">
-                        <Loader className="animate-spin mr-2 h-5 w-5" />
-                        Loading...
-                      </div>
-                    }
-                  >
-                    <AnimatePresence mode="wait">
-                      {renderContent()}
-                    </AnimatePresence>
-                  </Suspense>
+              <main
+                ref={mainScrollRef}
+                className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-smooth"
+              >
+                <div className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6 sm:py-8 lg:px-10">
+                  <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-6 lg:p-8">
+                    <Suspense
+                      fallback={
+                        <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
+                          <Loader className="mr-2 h-5 w-5 animate-spin" />
+                          Loading section...
+                        </div>
+                      }
+                    >
+                      <AnimatePresence mode="wait">
+                        {renderContent()}
+                      </AnimatePresence>
+                    </Suspense>
+                  </div>
                 </div>
               </main>
             </form>
           </Form>
         </div>
-      </div>
 
-      {/* Content Modal */}
-      {selectedLecture && (
-        <LectureContentModal
-          isOpen={contentModalOpen}
-          onClose={handleCloseModal}
-          lectureType={selectedLecture.lecture.type}
-          lectureTitle={selectedLecture.lecture.title}
-          // initialContent={selectedLecture.lecture.content}
-          initialContent={currentLecture?.content}
-          onSave={handleSaveContentHandler}
-        />
-      )}
-    </SidebarProvider>
+        {/* Content Modal */}
+        {selectedLecture && (
+          <LectureContentModal
+            isOpen={contentModalOpen}
+            onClose={handleCloseModal}
+            lectureType={selectedLecture.lecture.type}
+            lectureTitle={selectedLecture.lecture.title}
+            // initialContent={selectedLecture.lecture.content}
+            initialContent={currentLecture?.content}
+            onSave={handleSaveContentHandler}
+          />
+        )}
+      </SidebarProvider>
+    </div>
   );
 };
 

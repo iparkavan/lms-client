@@ -9,7 +9,7 @@ const page = () => {
   const { courseId } = params;
 
   return (
-    <div className="">
+    <div className="w-full overflow-x-clip">
       <EditCourse courseId={courseId} />
     </div>
   );
