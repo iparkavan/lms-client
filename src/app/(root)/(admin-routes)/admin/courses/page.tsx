@@ -127,7 +127,7 @@ export default function AdminCourseReviewPage() {
         },
       },
       {
-        accessorFn: (course) => course.category.name,
+        accessorFn: (course) => course.category?.name ?? "Uncategorized",
         id: "category",
         header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
       },
@@ -243,7 +243,7 @@ export default function AdminCourseReviewPage() {
 
       <Dialog open={!!selectedCourse} onOpenChange={(open) => { if (!open) { setSelectedCourse(null); setRejectNotes(""); } }}>
         {selectedCourse && <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto rounded-2xl p-0">
-          <div className="relative h-52 bg-muted sm:h-64">{selectedCourse.thumbnail && <Image src={selectedCourse.thumbnail} alt="" fill sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />}<div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" /><div className="absolute bottom-5 left-6 right-6 text-white"><Badge className="mb-3 border-white/30 bg-white/15 text-white">{selectedCourse.category.name}</Badge><DialogHeader><DialogTitle className="text-left text-2xl text-white">{selectedCourse.title}</DialogTitle></DialogHeader><p className="mt-1 text-sm text-white/80">Submitted by {selectedCourse.instructor.user.name}</p></div></div>
+          <div className="relative h-52 bg-muted sm:h-64">{selectedCourse.thumbnail && <Image src={selectedCourse.thumbnail} alt="" fill sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />}<div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" /><div className="absolute bottom-5 left-6 right-6 text-white"><Badge className="mb-3 border-white/30 bg-white/15 text-white">{selectedCourse.category?.name || "No category"}</Badge><DialogHeader><DialogTitle className="text-left text-2xl text-white">{selectedCourse.title}</DialogTitle></DialogHeader><p className="mt-1 text-sm text-white/80">Submitted by {selectedCourse.instructor.user.name}</p></div></div>
           <div className="space-y-6 p-6">
             <div><h3 className="mb-2 font-semibold">Course overview</h3><p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{selectedCourse.description}</p></div>
             <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Level</p><p className="mt-1 font-medium">{selectedCourse.level}</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Price</p><p className="mt-1 font-medium">{new Intl.NumberFormat(undefined, { style: "currency", currency: "INR" }).format(selectedCourse.price)}</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Instructor contact</p><p className="mt-1 truncate font-medium">{selectedCourse.instructor.user.email || "Not provided"}</p></div></div>

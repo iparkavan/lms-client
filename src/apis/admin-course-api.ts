@@ -34,7 +34,7 @@ export interface AdminCourseItem {
   published: boolean;
   createdAt: string;
   updatedAt: string;
-  category: { id: string; name: string };
+  category: { id: string; name: string } | null;
   instructor: {
     user: { id: string; name: string; email?: string | null };
   };

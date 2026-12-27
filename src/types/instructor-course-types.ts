@@ -8,7 +8,7 @@ export interface Course {
   thumbnailPublicId: string;
   price: number;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
-  categoryId: string;
+  categoryId: string | null;
   instructorId: string;
   createdAt: string;
   updatedAt: string;

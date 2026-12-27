@@ -117,9 +117,11 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
                   >
-                    <Badge className="mb-4" variant="secondary">
-                      {course.category.name}
-                    </Badge>
+                    {course.category?.name && (
+                      <Badge className="mb-4" variant="secondary">
+                        {course.category.name}
+                      </Badge>
+                    )}
                     <h1 className="text-4xl md:text-5xl font-bold mb-4">
                       {course.title}
                     </h1>
@@ -182,12 +184,14 @@ const CourseDetails: React.FC<CourseDetailsProps> = ({ course }) => {
                           {course.level}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Globe className="h-4 w-4" />
-                        <span className="text-xs md:text-sm">
-                          {course.category.name}
-                        </span>
-                      </div>
+                      {course.category?.name && (
+                        <div className="flex items-center gap-2">
+                          <Globe className="h-4 w-4" />
+                          <span className="text-xs md:text-sm">
+                            {course.category.name}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Purchase Action */}

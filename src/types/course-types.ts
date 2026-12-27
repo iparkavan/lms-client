@@ -76,7 +76,7 @@ export interface Course {
   price: number;
   originalPrice: number;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
-  categoryId: string;
+  categoryId: string | null;
   instructorId: string;
   createdAt: string;
   updatedAt: string;
@@ -96,7 +96,7 @@ export interface Course {
   metaImage?: string | null;
   metaSchema?: any | null;
 
-  category: Category;
+  category: Category | null;
   instructor: Instructor;
 
   _count: CourseCount;
